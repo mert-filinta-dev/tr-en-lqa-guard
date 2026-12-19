@@ -1,0 +1,9 @@
+{
+  "terms": [
+    {"source": "wallet", "preferred": ["cüzdan"], "forbidden": ["cuzdan"]},
+    {"source": "withdrawal", "preferred": ["çekim", "para çekme"], "forbidden": ["cekim"]},
+    {"source": "deposit", "preferred": ["yatırım", "para yatırma"], "forbidden": ["depozito"]},
+    {"source": "two-factor authentication", "preferred": ["iki adımlı doğrulama", "2FA"], "forbidden": []},
+    {"source": "customer support", "preferred": ["müşteri desteği", "destek ekibi"], "forbidden": []}
+  ]
+}

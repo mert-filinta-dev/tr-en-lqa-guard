@@ -1,0 +1,12 @@
+{"id": "auth.verify_email", "source": "Please verify your email address {email} within 15 minutes.", "target": "Lütfen e-posta adresinizi {email} 15 dakika içinde doğrulayın."}
+{"id": "auth.missing_placeholder", "source": "Hello {user_name}, your 2FA code is {code}.", "target": "Merhaba {user_name}, iki adımlı doğrulama kodunuz gönderildi."}
+{"id": "wallet.withdraw_bad_tr", "source": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."}
+{"id": "wallet.fee_percent", "source": "Network fee is 2.5% of the withdrawal amount.", "target": "Ağ ücreti çekim tutarının 2.5% kadarıdır."}
+{"id": "wallet.tag_broken", "source": "Click <b>Confirm</b> to approve your deposit.", "target": "Para yatırma işlemini onaylamak için Onayla düğmesine tıklayın."}
+{"id": "ui.untranslated", "source": "Please confirm your security settings before continuing.", "target": "Please confirm your security settings before continuing."}
+{"id": "ui.english_leak", "source": "Your account balance is pending verification.", "target": "Hesap balance bilginiz verification bekliyor."}
+{"id": "ui.combining_dot", "source": "Transaction completed in Istanbul.", "target": "i\u0307şlem İstanbul'da tamamlandı."}
+{"id": "support.link_missing", "source": "Contact customer support at https://help.example.com for assistance.", "target": "Yardım için müşteri desteği ekibiyle iletişime geçin."}
+{"id": "ui.button_save_a", "source": "Save changes", "target": "Değişiklikleri kaydet"}
+{"id": "ui.button_save_b", "source": "Save changes", "target": "Değişiklikleri sakla"}
+{"id": "ui.clean_ok", "source": "Your wallet is protected with two-factor authentication.", "target": "Cüzdanınız iki adımlı doğrulama ile korunmaktadır."}
