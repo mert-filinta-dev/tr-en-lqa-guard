@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tr-en-lqa-guard"
-version = "1.0.0"
-description = "Zero-dependency Turkish <-> English Localization QA & AI Output Auditor with MQM scoring and CI exit codes."
+version = "2.0.0"
+description = "Zero-dependency Turkish <-> English Localization QA, Auto-Fix & Interactive Dashboard platform with MQM scoring, SARIF 2.1.0, and CI exit codes."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
     {name = "Mert Buğra Filinta", email = "24242401032@ozal.edu.tr"}
 ]
-keywords = ["localization", "lqa", "translation-qa", "turkish", "i18n", "mqm", "nlp", "ci"]
+keywords = ["localization", "lqa", "translation-qa", "turkish", "i18n", "mqm", "sarif", "autofix", "nlp", "ci"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
@@ -28,10 +28,6 @@ classifiers = [
 
 [project.scripts]
 lqa-guard = "lqa_guard.cli:main"
-
-[project.urls]
-Homepage = "https://github.com/mert-filinta-dev/tr-en-lqa-guard"
-Repository = "https://github.com/mert-filinta-dev/tr-en-lqa-guard"
 
 [tool.setuptools.packages.find]
 include = ["lqa_guard*"]

@@ -10,12 +10,12 @@ from .models import Issue, Segment, Severity
 from .turkish import (
     SUSPICIOUS_ASCII_TR_I_RE,
     find_ascii_turkish_typos,
+    find_mt_calques,
     find_untranslated_english_tokens,
     has_broken_combining_dot,
     tr_lower,
 )
 
-# Placeholders: {{var}}, {var}, {0}, %(name)s, %s, %d, %f, $VAR
 PLACEHOLDER_RE = re.compile(
     r"\{\{[^{}\s]+\}\}"
     r"|\{[A-Za-z0-9_.:-]+\}"
@@ -33,13 +33,12 @@ DOUBLE_SPACE_RE = re.compile(r"(?<!^) {2,}")
 SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+[,.;:!?](?!\w)")
 
 
-def _excerpt(text: str, max_len: int = 90) -> str:
+def _excerpt(text: str, max_len: int = 110) -> str:
     flat = text.replace("\n", "\\n")
     return flat if len(flat) <= max_len else flat[: max_len - 3] + "..."
 
 
 def _normalize_digits(raw: str) -> str:
-    """Reduce locale-formatted numbers (1,250.50 vs 1.250,50) to digits for comparison."""
     return re.sub(r"[.,]", "", raw)
 
 
@@ -178,7 +177,6 @@ def check_numbers_and_currency(seg: Segment, direction: str) -> list[Issue]:
             )
         )
 
-    # Flag suspicious EN decimal/thousand format copied raw into TR (e.g., 1,250.50)
     if direction == "en-tr":
         en_style = re.findall(r"\b\d{1,3}(?:,\d{3})+\.\d+\b", tgt_no_ph)
         if en_style:
@@ -194,7 +192,6 @@ def check_numbers_and_currency(seg: Segment, direction: str) -> list[Issue]:
                     suggestion="Use Turkish separators: dot for thousands and comma for decimals (e.g., 1.250,50).",
                 )
             )
-        # Flag trailing currency or % placed English-style (e.g. "25%" instead of "%25" in Turkish)
         if re.search(r"\b\d+(?:[.,]\d+)?%", tgt_no_ph):
             issues.append(
                 Issue(
@@ -244,7 +241,12 @@ def check_newlines(seg: Segment) -> list[Issue]:
     return []
 
 
-def check_turkish_quality(seg: Segment, direction: str) -> list[Issue]:
+def check_turkish_quality(
+    seg: Segment,
+    direction: str,
+    allowlist: set[str] | None = None,
+    enable_calques: bool = True,
+) -> list[Issue]:
     if direction != "en-tr":
         return []
     issues: list[Issue] = []
@@ -278,7 +280,7 @@ def check_turkish_quality(seg: Segment, direction: str) -> list[Issue]:
             )
         )
 
-    typos = find_ascii_turkish_typos(seg.target)
+    typos = find_ascii_turkish_typos(seg.target, allowlist=allowlist)
     if typos:
         pairs = ", ".join(f"{w} -> {s}" for w, s in typos[:4])
         issues.append(
@@ -294,7 +296,21 @@ def check_turkish_quality(seg: Segment, direction: str) -> list[Issue]:
             )
         )
 
-    # Check untranslated copy identical to multi-word source
+    if enable_calques:
+        for calque, advice in find_mt_calques(seg.source, seg.target):
+            issues.append(
+                Issue(
+                    segment_id=seg.segment_id,
+                    rule="tr-mt-calque",
+                    severity=Severity.MAJOR,
+                    category="fluency",
+                    message=f"Literal machine-translation calque detected: '{calque}'.",
+                    source_excerpt=_excerpt(seg.source),
+                    target_excerpt=_excerpt(seg.target),
+                    suggestion=advice,
+                )
+            )
+
     if (
         len(seg.source.split()) >= 3
         and seg.source.strip().lower() == seg.target.strip().lower()
@@ -312,7 +328,7 @@ def check_turkish_quality(seg: Segment, direction: str) -> list[Issue]:
             )
         )
     else:
-        leaks = find_untranslated_english_tokens(seg.source, seg.target)
+        leaks = find_untranslated_english_tokens(seg.source, seg.target, allowlist=allowlist)
         if leaks:
             issues.append(
                 Issue(
@@ -328,7 +344,11 @@ def check_turkish_quality(seg: Segment, direction: str) -> list[Issue]:
     return issues
 
 
-def check_length_and_ui_bounds(seg: Segment) -> list[Issue]:
+def check_length_and_ui_bounds(
+    seg: Segment,
+    max_expansion_ratio: float = 2.3,
+    min_length_ratio: float = 0.35,
+) -> list[Issue]:
     issues: list[Issue] = []
     if seg.max_length is not None and len(seg.target) > seg.max_length:
         issues.append(
@@ -347,7 +367,7 @@ def check_length_and_ui_bounds(seg: Segment) -> list[Issue]:
     tgt_len = len(seg.target.strip())
     if src_len >= 20 and tgt_len > 0:
         ratio = tgt_len / src_len
-        if ratio > 2.3:
+        if ratio > max_expansion_ratio:
             issues.append(
                 Issue(
                     segment_id=seg.segment_id,
@@ -359,7 +379,7 @@ def check_length_and_ui_bounds(seg: Segment) -> list[Issue]:
                     target_excerpt=_excerpt(seg.target),
                 )
             )
-        elif ratio < 0.35:
+        elif ratio < min_length_ratio:
             issues.append(
                 Issue(
                     segment_id=seg.segment_id,
@@ -425,7 +445,6 @@ def check_spacing_and_punctuation(seg: Segment) -> list[Issue]:
                 target_excerpt=_excerpt(seg.target),
             )
         )
-    # Terminal punctuation parity for full sentences
     src_end = seg.source.rstrip()[-1:] if seg.source.rstrip() else ""
     tgt_end = seg.target.rstrip()[-1:] if seg.target.rstrip() else ""
     if src_end in {"?", "!"} and tgt_end != src_end:
@@ -474,7 +493,6 @@ def check_glossary(seg: Segment, glossary: dict[str, dict[str, Any]], direction:
                 )
 
         if preferred:
-            # Match root prefix for Turkish agglutinative suffixes (e.g., 'cüzdan' matches 'cüzdanınıza')
             matched = False
             for pref in preferred:
                 pref_low = tr_lower(pref) if direction == "en-tr" else pref.lower()
@@ -498,7 +516,6 @@ def check_glossary(seg: Segment, glossary: dict[str, dict[str, Any]], direction:
 
 
 def check_consistency(segments: list[Segment]) -> list[Issue]:
-    """Detect identical source strings translated inconsistently across segments."""
     by_source: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for seg in segments:
         src_norm = seg.source.strip()

@@ -34,6 +34,7 @@ class Segment:
     target: str
     context: str = ""
     max_length: int | None = None
+    ignore_rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,13 @@ class AuditReport:
     total_source_words: int
     issues: list[Issue] = field(default_factory=list)
     glossary_terms: int = 0
+    clean_segments: int = 0
+
+    @property
+    def pass_rate(self) -> float:
+        if self.segments_checked == 0:
+            return 100.0
+        return round((self.clean_segments / self.segments_checked) * 100.0, 1)
 
     @property
     def counts_by_severity(self) -> dict[str, int]:
@@ -77,6 +85,13 @@ class AuditReport:
         counts: dict[str, int] = {}
         for issue in self.issues:
             counts[issue.rule] = counts.get(issue.rule, 0) + 1
+        return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+    @property
+    def counts_by_category(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for issue in self.issues:
+            counts[issue.category] = counts.get(issue.category, 0) + 1
         return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
     @property
@@ -106,11 +121,14 @@ class AuditReport:
             "direction": self.direction,
             "status": self.status,
             "quality_score": self.quality_score,
+            "pass_rate": self.pass_rate,
             "segments_checked": self.segments_checked,
+            "clean_segments": self.clean_segments,
             "total_source_words": self.total_source_words,
             "glossary_terms": self.glossary_terms,
             "total_penalty": self.total_penalty,
             "counts_by_severity": self.counts_by_severity,
+            "counts_by_category": self.counts_by_category,
             "counts_by_rule": self.counts_by_rule,
             "issues": [i.to_dict() for i in self.issues],
         }

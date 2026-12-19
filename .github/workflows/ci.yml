@@ -19,6 +19,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unit test suite
         run: python -m unittest discover -s tests -v
-      - name: Smoke test CLI audit on example dataset
+      - name: Smoke test audit, HTML dashboard, SARIF, and auto-fix dry-run
         run: |
-          python -m lqa_guard audit examples/crypto_support_en_tr.jsonl --glossary examples/crypto_glossary.json --format md
+          python -m lqa_guard audit examples/crypto_support_en_tr.jsonl --glossary examples/crypto_glossary.json --format html --output /tmp/report.html
+          python -m lqa_guard audit examples/crypto_support_en_tr.jsonl --glossary examples/crypto_glossary.json --format sarif --output /tmp/report.sarif
+          python -m lqa_guard fix examples/crypto_support_en_tr.jsonl --dry-run

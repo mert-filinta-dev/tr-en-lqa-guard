@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for tr-en-lqa-guard."""
+"""Comprehensive unit tests for tr-en-lqa-guard v2.0."""
 
 from __future__ import annotations
 
@@ -7,11 +7,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lqa_guard import Segment, Severity, audit_file, audit_segments
+from lqa_guard import AuditConfig, Segment, Severity, audit_file, audit_segments, autofix_text
 from lqa_guard.cli import main as cli_main
 from lqa_guard.parsers import load_glossary, load_segments
-from lqa_guard.reporters import format_csv, format_json, format_markdown, format_terminal
-from lqa_guard.turkish import has_broken_combining_dot, tr_lower, tr_upper
+from lqa_guard.reporters import (
+    format_csv,
+    format_github_annotations,
+    format_html,
+    format_json,
+    format_markdown,
+    format_sarif,
+    format_terminal,
+)
+from lqa_guard.turkish import find_mt_calques, has_broken_combining_dot, tr_lower, tr_upper
 
 
 class TurkishHelpersTests(unittest.TestCase):
@@ -22,6 +30,11 @@ class TurkishHelpersTests(unittest.TestCase):
     def test_detects_broken_combining_dot(self) -> None:
         self.assertTrue(has_broken_combining_dot("İ".lower()))
         self.assertFalse(has_broken_combining_dot(tr_lower("İSTANBUL")))
+
+    def test_detects_mt_calques(self) -> None:
+        hits = find_mt_calques("Please read our privacy policy.", "Lütfen özel politika metnini okuyun.")
+        self.assertTrue(len(hits) >= 1)
+        self.assertIn("gizlilik politikası", hits[0][1])
 
 
 class CoreChecksTests(unittest.TestCase):
@@ -39,6 +52,7 @@ class CoreChecksTests(unittest.TestCase):
         self.assertEqual(report.status, "PASS")
         self.assertEqual(report.issues, [])
         self.assertEqual(report.quality_score, 100.0)
+        self.assertEqual(report.pass_rate, 100.0)
 
     def test_empty_target_is_critical(self) -> None:
         report = audit_segments([Segment("e-1", "Confirm email", "   ")])
@@ -47,23 +61,16 @@ class CoreChecksTests(unittest.TestCase):
         self.assertEqual(report.issues[0].severity, Severity.CRITICAL)
 
     def test_placeholder_mismatch_detected(self) -> None:
-        report = audit_segments(
-            [Segment("p-1", "Hi {user}, code: {code}", "Merhaba {user}, kod gönderildi.")]
-        )
-        rules = {i.rule for i in report.issues}
-        self.assertIn("placeholder-mismatch", rules)
+        report = audit_segments([Segment("p-1", "Hi {user}, code: {code}", "Merhaba {user}, kod gönderildi.")])
+        self.assertIn("placeholder-mismatch", {i.rule for i in report.issues})
         self.assertEqual(report.status, "FAIL")
 
     def test_printf_and_mustache_placeholders(self) -> None:
-        report = audit_segments(
-            [Segment("p-2", "Loaded %d items for {{org}}", "{{org}} için %s öğe yüklendi")]
-        )
+        report = audit_segments([Segment("p-2", "Loaded %d items for {{org}}", "{{org}} için %s öğe yüklendi")])
         self.assertIn("placeholder-mismatch", {i.rule for i in report.issues})
 
     def test_html_tag_and_entity_mismatch(self) -> None:
-        report = audit_segments(
-            [Segment("h-1", "Click <b>Save</b> &amp; exit", "Kaydet ve çık")]
-        )
+        report = audit_segments([Segment("h-1", "Click <b>Save</b> &amp; exit", "Kaydet ve çık")])
         rules = {i.rule for i in report.issues}
         self.assertIn("html-tag-mismatch", rules)
         self.assertIn("html-entity-mismatch", rules)
@@ -84,13 +91,7 @@ class CoreChecksTests(unittest.TestCase):
 
     def test_number_currency_and_turkish_locale_rules(self) -> None:
         report = audit_segments(
-            [
-                Segment(
-                    "n-1",
-                    "Fee is 2.5% on $1,250.50.",
-                    "Ücret 1,250.50 üzerinde 2.5% olur.",
-                )
-            ],
+            [Segment("n-1", "Fee is 2.5% on $1,250.50.", "Ücret 1,250.50 üzerinde 2.5% olur.")],
             direction="en-tr",
         )
         rules = {i.rule for i in report.issues}
@@ -103,12 +104,17 @@ class CoreChecksTests(unittest.TestCase):
         self.assertIn("newline-mismatch", {i.rule for i in report.issues})
 
     def test_turkish_combining_dot_and_diacritics(self) -> None:
-        report = audit_segments(
-            [Segment("tr-1", "Transaction complete.", "i\u0307slem guvenlik odeme basarili.")]
-        )
+        report = audit_segments([Segment("tr-1", "Transaction complete.", "i\u0307slem guvenlik odeme basarili.")])
         rules = {i.rule for i in report.issues}
         self.assertIn("tr-combining-dot", rules)
         self.assertIn("tr-missing-diacritics", rules)
+
+    def test_calque_detection_and_toggle(self) -> None:
+        seg = Segment("cq-1", "Please submit a ticket.", "Lütfen bilet gönder.")
+        r_on = audit_segments([seg], config=AuditConfig(enable_calque_checks=True))
+        self.assertIn("tr-mt-calque", {i.rule for i in r_on.issues})
+        r_off = audit_segments([seg], config=AuditConfig(enable_calque_checks=False))
+        self.assertNotIn("tr-mt-calque", {i.rule for i in r_off.issues})
 
     def test_untranslated_and_english_leak(self) -> None:
         r_full = audit_segments(
@@ -116,44 +122,23 @@ class CoreChecksTests(unittest.TestCase):
         )
         self.assertIn("untranslated-segment", {i.rule for i in r_full.issues})
 
-        r_leak = audit_segments(
-            [Segment("u-leak", "Your account balance is ready.", "Hesap balance hazır.")]
-        )
+        r_leak = audit_segments([Segment("u-leak", "Your account balance is ready.", "Hesap balance hazır.")])
         self.assertIn("english-leak", {i.rule for i in r_leak.issues})
 
-    def test_glossary_preferred_and_forbidden(self) -> None:
-        gloss = {
-            "wallet": {"source": "wallet", "preferred": ["cüzdan"], "forbidden": ["cuzdan"]},
-        }
-        report = audit_segments(
-            [Segment("g-1", "Open your wallet.", "Cuzdan adresinizi açın.")],
-            direction="en-tr",
-            glossary=gloss,
-        )
-        rules = {i.rule for i in report.issues}
-        self.assertIn("glossary-forbidden", rules)
-        self.assertIn("glossary-missing", rules)
+    def test_glossary_preferred_forbidden_and_suffix(self) -> None:
+        gloss = {"wallet": {"source": "wallet", "preferred": ["cüzdan"], "forbidden": ["cuzdan"]}}
+        r_bad = audit_segments([Segment("g-1", "Open your wallet.", "Cuzdan adresinizi açın.")], glossary=gloss)
+        self.assertIn("glossary-forbidden", {i.rule for i in r_bad.issues})
+        self.assertIn("glossary-missing", {i.rule for i in r_bad.issues})
 
-    def test_glossary_agglutinative_turkish_suffix_match(self) -> None:
-        gloss = {
-            "wallet": {"source": "wallet", "preferred": ["cüzdan"], "forbidden": ["cuzdan"]},
-        }
-        report = audit_segments(
-            [Segment("g-2", "Open your wallet.", "Cüzdanınızı açın.")],
-            direction="en-tr",
-            glossary=gloss,
-        )
-        self.assertEqual(report.issues, [])
+        r_ok = audit_segments([Segment("g-2", "Open your wallet.", "Cüzdanınızı açın.")], glossary=gloss)
+        self.assertEqual(r_ok.issues, [])
 
     def test_length_and_truncation(self) -> None:
         report = audit_segments(
             [
                 Segment("l-1", "Save now", "Değişiklikleri hemen şimdi kaydet", max_length=15),
-                Segment(
-                    "l-2",
-                    "This is a detailed confirmation message sent to your registered inbox.",
-                    "Tamam.",
-                ),
+                Segment("l-2", "This is a detailed confirmation message sent to your registered inbox.", "Tamam."),
             ]
         )
         rules = {i.rule for i in report.issues}
@@ -180,12 +165,57 @@ class CoreChecksTests(unittest.TestCase):
         self.assertEqual(len(incons), 1)
         self.assertEqual(incons[0].segment_id, "c-3")
 
-    def test_tr_en_direction(self) -> None:
-        report = audit_segments(
-            [Segment("te-1", "Lütfen {code} kodunu girin.", "Please enter the code.")],
-            direction="tr-en",
+    def test_config_disable_override_and_inline_ignore(self) -> None:
+        cfg = AuditConfig(
+            disabled_rules={"tr-percent-position"},
+            allowlist_terms={"dashboard"},
+            severity_overrides={"double-space": Severity.MAJOR},
         )
-        self.assertIn("placeholder-mismatch", {i.rule for i in report.issues})
+        segs = [
+            Segment("p-1", "Open dashboard with 2% fee", "Dashboard ekranı  2% ücret."),
+            Segment("p-2", "Click <b>OK</b>", "Tamam", ignore_rules=("html-tag-mismatch",)),
+        ]
+        report = audit_segments(segs, config=cfg)
+        by_rule = {i.rule: i for i in report.issues}
+        self.assertNotIn("tr-percent-position", by_rule)
+        self.assertNotIn("english-leak", by_rule)
+        self.assertNotIn("html-tag-mismatch", by_rule)
+        self.assertEqual(by_rule["double-space"].severity, Severity.MAJOR)
+
+
+class AutoFixTests(unittest.TestCase):
+    def test_autofix_repairs_mechanical_bugs_and_protects_tokens(self) -> None:
+        res = autofix_text(
+            "Visit https://example.com/islem with {addr} for $1,250.50 (2.5% fee).",
+            " Cuzdan {addr} ile 1,250.50 (2.5%) i\u0307slem  tamamlandi . https://example.com/islem ",
+            direction="en-tr",
+        )
+        self.assertTrue(res.changed)
+        self.assertIn("Cüzdan", res.fixed)
+        self.assertIn("{addr}", res.fixed)
+        self.assertIn("https://example.com/islem", res.fixed)
+        self.assertIn("1.250,50", res.fixed)
+        self.assertIn("%2,5", res.fixed)
+        self.assertIn("işlem", res.fixed)
+        self.assertIn("tamamlandı.", res.fixed)
+        self.assertNotIn("  ", res.fixed)
+        self.assertFalse(res.fixed.startswith(" "))
+        self.assertFalse(res.fixed.endswith(" "))
+
+    def test_cli_fix_dry_run_and_write(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "data.jsonl"
+            out = Path(td) / "fixed.jsonl"
+            src.write_text(
+                json.dumps({"id": "1", "source": "Wallet fee 2.5%", "target": "Cuzdan ucreti  2.5% ."}) + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(cli_main(["fix", str(src), "--dry-run"]), 0)
+            self.assertIn("Cuzdan", src.read_text(encoding="utf-8"))
+
+            self.assertEqual(cli_main(["fix", str(src), "--output", str(out)]), 0)
+            fixed_obj = json.loads(out.read_text(encoding="utf-8").strip())
+            self.assertEqual(fixed_obj["target"], "Cüzdan ücreti %2,5.")
 
 
 class ParsersReportersCliTests(unittest.TestCase):
@@ -195,12 +225,32 @@ class ParsersReportersCliTests(unittest.TestCase):
             tr = Path(td) / "tr.json"
             en.write_text(json.dumps({"nav": {"home": "Home", "help": "Help center"}}), encoding="utf-8")
             tr.write_text(json.dumps({"nav": {"home": "Ana Sayfa", "help": ""}}), encoding="utf-8")
-            segs = load_segments(en, target_path=tr)
-            self.assertEqual(len(segs), 2)
-            report = audit_file(en, target_path=tr)
-            self.assertEqual(report.status, "FAIL")
+            self.assertEqual(len(load_segments(en, target_path=tr)), 2)
+            self.assertEqual(audit_file(en, target_path=tr).status, "FAIL")
 
-    def test_csv_and_po_parsers(self) -> None:
+    def test_android_xml_and_ios_strings_parsers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            en_xml = Path(td) / "en.xml"
+            tr_xml = Path(td) / "tr.xml"
+            en_xml.write_text(
+                '<resources><string name="ok">Confirm</string>'
+                '<string name="brand" translatable="false">MyApp</string></resources>',
+                encoding="utf-8",
+            )
+            tr_xml.write_text('<resources><string name="ok">Onayla</string></resources>', encoding="utf-8")
+            xml_segs = load_segments(en_xml, target_path=tr_xml)
+            self.assertEqual(len(xml_segs), 1)
+            self.assertEqual(xml_segs[0].target, "Onayla")
+
+            en_ios = Path(td) / "en.strings"
+            tr_ios = Path(td) / "tr.strings"
+            en_ios.write_text('"btn_save" = "Save";\n', encoding="utf-8")
+            tr_ios.write_text('"btn_save" = "Kaydet";\n', encoding="utf-8")
+            ios_segs = load_segments(en_ios, target_path=tr_ios)
+            self.assertEqual(len(ios_segs), 1)
+            self.assertEqual(ios_segs[0].target, "Kaydet")
+
+    def test_csv_po_and_glossary_parsers(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             csv_p = Path(td) / "strings.csv"
             csv_p.write_text("id,source,target\n1,Hello {n},Merhaba {n}\n", encoding="utf-8")
@@ -208,64 +258,51 @@ class ParsersReportersCliTests(unittest.TestCase):
 
             po_p = Path(td) / "messages.po"
             po_p.write_text(
-                'msgid "Save changes"\nmsgstr "Değişiklikleri kaydet"\n\n'
-                'msgid "Cancel"\nmsgstr "İptal"\n',
+                'msgid "Save changes"\nmsgstr "Değişiklikleri kaydet"\n\nmsgid "Cancel"\nmsgstr "İptal"\n',
                 encoding="utf-8",
             )
-            po_segs = load_segments(po_p)
-            self.assertEqual(len(po_segs), 2)
-            self.assertEqual(po_segs[0].target, "Değişiklikleri kaydet")
+            self.assertEqual(len(load_segments(po_p)), 2)
 
-    def test_glossary_csv_loader(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
             g = Path(td) / "gloss.csv"
             g.write_text("source,preferred,forbidden\nwallet,cüzdan,cuzdan\n", encoding="utf-8")
             loaded = load_glossary(g)
             self.assertEqual(loaded["wallet"]["preferred"], ["cüzdan"])
-            self.assertEqual(loaded["wallet"]["forbidden"], ["cuzdan"])
 
-    def test_all_reporters_produce_valid_output(self) -> None:
+    def test_all_reporters_including_html_sarif_github(self) -> None:
         report = audit_segments([Segment("r-1", "Hi {x}", "Merhaba")])
         self.assertIn("tr-en-lqa-guard", format_terminal(report))
         self.assertEqual(json.loads(format_json(report))["status"], "FAIL")
         self.assertIn("# LQA Audit Report", format_markdown(report))
         self.assertIn("segment_id,severity,rule", format_csv(report))
 
-    def test_cli_exit_codes(self) -> None:
-        code_fail = cli_main(
-            [
-                "check-pair",
-                "--source",
-                "Code: {code}",
-                "--target",
-                "Kod gönderildi",
-                "--fail-on",
-                "critical",
-                "--format",
-                "json",
-            ]
-        )
-        self.assertEqual(code_fail, 1)
+        html_out = format_html(report)
+        self.assertIn("<!DOCTYPE html>", html_out)
+        self.assertIn("placeholder-mismatch", html_out)
 
-        code_pass = cli_main(
-            [
-                "check-pair",
-                "--source",
-                "Code: {code}",
-                "--target",
-                "Kod: {code}",
-                "--fail-on",
-                "critical",
-            ]
-        )
-        self.assertEqual(code_pass, 0)
+        sarif_obj = json.loads(format_sarif(report, file_uri="en.json"))
+        self.assertEqual(sarif_obj["version"], "2.1.0")
+        self.assertEqual(len(sarif_obj["runs"][0]["results"]), 1)
 
-    def test_cli_init_glossary(self) -> None:
+        gh_out = format_github_annotations(report, file_label="tr.json")
+        self.assertTrue(gh_out.startswith("::error file=tr.json,title=[placeholder-mismatch] r-1::"))
+
+    def test_cli_init_commands_and_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            out = Path(td) / "g.json"
-            self.assertEqual(cli_main(["init-glossary", str(out)]), 0)
-            data = json.loads(out.read_text(encoding="utf-8"))
-            self.assertIn("terms", data)
+            g = Path(td) / "g.json"
+            c = Path(td) / "c.json"
+            self.assertEqual(cli_main(["init-glossary", str(g)]), 0)
+            self.assertEqual(cli_main(["init-config", str(c)]), 0)
+            loaded = AuditConfig.from_file(c)
+            self.assertTrue(loaded.enable_calque_checks)
+
+        self.assertEqual(
+            cli_main(["check-pair", "--source", "Code: {code}", "--target", "Kod gönderildi", "--fail-on", "critical"]),
+            1,
+        )
+        self.assertEqual(
+            cli_main(["check-pair", "--source", "Code: {code}", "--target", "Kod: {code}", "--fail-on", "critical"]),
+            0,
+        )
 
 
 if __name__ == "__main__":

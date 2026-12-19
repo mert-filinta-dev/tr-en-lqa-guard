@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "tr-en-lqa-guard",
+          "version": "2.0.0",
+          "informationUri": "https://github.com/mert-filinta-dev/tr-en-lqa-guard",
+          "rules": [
+            {
+              "id": "placeholder-mismatch",
+              "shortDescription": {
+                "text": "integrity: placeholder-mismatch"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "tr-number-format",
+              "shortDescription": {
+                "text": "locale: tr-number-format"
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "currency-missing",
+              "shortDescription": {
+                "text": "accuracy: currency-missing"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "tr-missing-diacritics",
+              "shortDescription": {
+                "text": "orthography: tr-missing-diacritics"
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "glossary-forbidden",
+              "shortDescription": {
+                "text": "terminology: glossary-forbidden"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "glossary-missing",
+              "shortDescription": {
+                "text": "terminology: glossary-missing"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "tr-percent-position",
+              "shortDescription": {
+                "text": "locale: tr-percent-position"
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "html-tag-mismatch",
+              "shortDescription": {
+                "text": "integrity: html-tag-mismatch"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "untranslated-segment",
+              "shortDescription": {
+                "text": "completeness: untranslated-segment"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "english-leak",
+              "shortDescription": {
+                "text": "fluency: english-leak"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "tr-combining-dot",
+              "shortDescription": {
+                "text": "orthography: tr-combining-dot"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "tr-mt-calque",
+              "shortDescription": {
+                "text": "fluency: tr-mt-calque"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "url-mismatch",
+              "shortDescription": {
+                "text": "integrity: url-mismatch"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "inconsistent-translation",
+              "shortDescription": {
+                "text": "consistency: inconsistent-translation"
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "placeholder-mismatch",
+          "level": "error",
+          "message": {
+            "text": "[auth.missing_placeholder] Placeholder mismatch: missing ['{code}']. Suggestion: Preserve all format variables verbatim in the target string."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "auth.missing_placeholder",
+            "category": "integrity",
+            "source_excerpt": "Hello {user_name}, your 2FA code is {code}.",
+            "target_excerpt": "Merhaba {user_name}, iki adımlı doğrulama kodunuz gönderildi."
+          }
+        },
+        {
+          "ruleId": "tr-number-format",
+          "level": "note",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] English-style number format found in Turkish target: ['1,250.50']. Suggestion: Use Turkish separators: dot for thousands and comma for decimals (e.g., 1.250,50)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "locale",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "currency-missing",
+          "level": "warning",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Currency symbol/code from source (['$']) missing in target."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "accuracy",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "tr-missing-diacritics",
+          "level": "note",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Possible missing Turkish diacritics: Cuzdan -> Cüzdan, cekim -> çekim, isleminiz -> işleminiz, tamamlandi -> tamamlandı. Suggestion: Restore proper Turkish characters (ç, ğ, ı, İ, ö, ş, ü)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "orthography",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "glossary-forbidden",
+          "level": "warning",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Forbidden term 'cuzdan' used for source term 'wallet'. Suggestion: Use preferred term(s): cüzdan"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "terminology",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "glossary-missing",
+          "level": "warning",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Source term 'wallet' missing approved translation (cüzdan). Suggestion: Include approved term: cüzdan"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "terminology",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "glossary-forbidden",
+          "level": "warning",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Forbidden term 'cekim' used for source term 'withdrawal'. Suggestion: Use preferred term(s): çekim, para çekme"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "terminology",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "glossary-missing",
+          "level": "warning",
+          "message": {
+            "text": "[wallet.withdraw_bad_tr] Source term 'withdrawal' missing approved translation (çekim / para çekme). Suggestion: Include approved term: çekim"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.withdraw_bad_tr",
+            "category": "terminology",
+            "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.",
+            "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi."
+          }
+        },
+        {
+          "ruleId": "tr-percent-position",
+          "level": "note",
+          "message": {
+            "text": "[wallet.fee_percent] Percent sign appears after the number in Turkish target. Suggestion: In Turkish typography, place '%' before the number (e.g., %25)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.fee_percent",
+            "category": "locale",
+            "source_excerpt": "Network fee is 2.5% of the withdrawal amount.",
+            "target_excerpt": "Ağ ücreti çekim tutarının 2.5% kadarıdır."
+          }
+        },
+        {
+          "ruleId": "html-tag-mismatch",
+          "level": "error",
+          "message": {
+            "text": "[wallet.tag_broken] HTML/XML tag mismatch: missing=['<b>', '</b>'], extra=[]."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "wallet.tag_broken",
+            "category": "integrity",
+            "source_excerpt": "Click <b>Confirm</b> to approve your deposit.",
+            "target_excerpt": "Para yatırma işlemini onaylamak için Onayla düğmesine tıklayın."
+          }
+        },
+        {
+          "ruleId": "untranslated-segment",
+          "level": "error",
+          "message": {
+            "text": "[ui.untranslated] Target string is identical to English source."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "ui.untranslated",
+            "category": "completeness",
+            "source_excerpt": "Please confirm your security settings before continuing.",
+            "target_excerpt": "Please confirm your security settings before continuing."
+          }
+        },
+        {
+          "ruleId": "english-leak",
+          "level": "warning",
+          "message": {
+            "text": "[ui.english_leak] Untranslated English UI token(s) in Turkish target: ['balance', 'verification']."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "ui.english_leak",
+            "category": "fluency",
+            "source_excerpt": "Your account balance is pending verification.",
+            "target_excerpt": "Hesap balance bilginiz verification bekliyor."
+          }
+        },
+        {
+          "ruleId": "tr-combining-dot",
+          "level": "warning",
+          "message": {
+            "text": "[ui.combining_dot] Broken Unicode combining dot ('i\\u0307') detected from ASCII lowercasing of 'İ'. Suggestion: Normalize Turkish casing using İ->i and I->ı rules (strip U+0307)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "ui.combining_dot",
+            "category": "orthography",
+            "source_excerpt": "Transaction completed in Istanbul.",
+            "target_excerpt": "i̇şlem İstanbul'da tamamlandı."
+          }
+        },
+        {
+          "ruleId": "tr-mt-calque",
+          "level": "warning",
+          "message": {
+            "text": "[support.calque_ticket] Literal machine-translation calque detected: 'bilet gönder'. Suggestion: Prefer 'destek talebi oluştur' over literal 'bilet gönder'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "support.calque_ticket",
+            "category": "fluency",
+            "source_excerpt": "Please submit a ticket to reach customer support.",
+            "target_excerpt": "Müşteri desteği ile iletişim için bilet gönder."
+          }
+        },
+        {
+          "ruleId": "tr-mt-calque",
+          "level": "warning",
+          "message": {
+            "text": "[legal.calque_privacy] Literal machine-translation calque detected: 'özel politika'. Suggestion: Use 'gizlilik politikası' instead of literal 'özel politika'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "legal.calque_privacy",
+            "category": "fluency",
+            "source_excerpt": "Review our privacy policy before continuing.",
+            "target_excerpt": "Devam etmeden önce özel politika metnini okuyun."
+          }
+        },
+        {
+          "ruleId": "url-mismatch",
+          "level": "error",
+          "message": {
+            "text": "[support.link_missing] URL mismatch: missing=['https://help.example.com'], extra=[]."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "support.link_missing",
+            "category": "integrity",
+            "source_excerpt": "Contact customer support at https://help.example.com for assistance.",
+            "target_excerpt": "Yardım için müşteri desteği ekibiyle iletişime geçin."
+          }
+        },
+        {
+          "ruleId": "inconsistent-translation",
+          "level": "note",
+          "message": {
+            "text": "[ui.button_save_b] Same source text has inconsistent translations across project. Suggestion: Align with most frequent translation: Değişiklikleri kaydet"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/crypto_support_en_tr.jsonl"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "segment_id": "ui.button_save_b",
+            "category": "consistency",
+            "source_excerpt": "Save changes",
+            "target_excerpt": "Değişiklikleri sakla"
+          }
+        }
+      ]
+    }
+  ]
+}

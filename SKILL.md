@@ -1,39 +1,42 @@
 ---
 name: tr-en-lqa-guard
-description: Zero-dependency Turkish <-> English Localization QA and AI output auditor. Checks placeholders, HTML tags, URLs/emails, numbers, currency, Turkish I/İ/ı/i casing, missing diacritics, English leaks, glossary terms, length bounds, spacing, and consistency, outputting MQM-style quality scores (0-100) in text, JSON, Markdown, or CSV.
+description: Zero-dependency Turkish <-> English Localization QA, Auto-Fix, and interactive HTML/SARIF audit platform. Checks placeholders, HTML tags, URLs/emails, numbers, currency, Turkish I/İ/ı/i casing, missing diacritics, MT calques, English leaks, glossary terms, length bounds, spacing, and consistency. Outputs MQM scores (0-100) in terminal, JSON, Markdown, CSV, interactive HTML dashboard, SARIF 2.1.0, and GitHub Actions annotations.
 ---
 
-# tr-en-lqa-guard
+# tr-en-lqa-guard (v2.0)
 
-Deterministic, zero-dependency Python tool for auditing **Turkish ↔ English** translations, UI i18n bundles, and LLM outputs.
+Deterministic, zero-dependency Python platform for auditing **and safely auto-fixing** Turkish ↔ English translations, mobile i18n bundles (`.json`, `.xml`, `.strings`, `.po`), and LLM evaluation pairs (`.jsonl`, `.csv`, `.tsv`).
 
 ## Requirements
 
-- **Python 3.10+** (standard library only — zero external packages, no API keys required)
+- **Python 3.10+** (standard library only — zero external packages, no API keys)
 
 ## Commands
 
-### Audit a localization file (`.json`, `.jsonl`, `.csv`, `.tsv`, `.po`)
+### Audit & generate an interactive offline HTML dashboard
 ```bash
-python -m lqa_guard audit path/to/strings.jsonl --direction en-tr --glossary path/to/glossary.json --format json
+python -m lqa_guard audit path/to/strings.jsonl --glossary path/to/glossary.json --format html --output report.html
 ```
 
-### Audit split nested i18n JSON files (`en.json` vs `tr.json`)
+### Safely auto-fix mechanical Turkish LQA issues (`--dry-run` preview or write)
 ```bash
-python -m lqa_guard audit en.json --target tr.json --direction en-tr --format md --output report.md
+python -m lqa_guard fix path/to/strings.jsonl --dry-run
+python -m lqa_guard fix path/to/strings.jsonl --output strings.fixed.jsonl
 ```
 
-### Check a single source/target string pair
+### Audit split nested JSON, Android `strings.xml`, or iOS `.strings`
 ```bash
-python -m lqa_guard check-pair --source "Your withdrawal of \$1,250.50 to {addr} is complete." --target "Cüzdan {addr} adresine \$1.250,50 çekim işleminiz tamamlandı." --format json
+python -m lqa_guard audit en.json --target tr.json --format sarif --output report.sarif
+python -m lqa_guard audit values/strings.xml --target values-tr/strings.xml --format github
 ```
 
-### Generate a starter EN→TR glossary
+### Check a single pair inline
 ```bash
+python -m lqa_guard check-pair --source "Fee is 2.5% on \$1,250.50." --target "Ücret \$1.250,50 üzerinde %2,5 olur." --format json
+```
+
+### Initialize project policy & glossary templates
+```bash
+python -m lqa_guard init-config .lqa-guard.json
 python -m lqa_guard init-glossary glossary_en_tr.json
 ```
-
-### CI Gate Flags
-- `--fail-on critical|major|minor` — exit with status `1` if any issue at or above the threshold is found
-- `--min-score 90` — exit with status `1` if the MQM-style quality score falls below the threshold
-- `--format text|json|md|csv` — select output format

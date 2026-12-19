@@ -1,4 +1,4 @@
-"""Turkish Unicode and casing helpers with explicit I/İ/ı/i handling."""
+"""Turkish Unicode, casing, and EN->TR MT calque helpers."""
 
 from __future__ import annotations
 
@@ -6,44 +6,45 @@ import re
 
 COMBINING_DOT_ABOVE = "\u0307"
 
-# High-confidence Turkish words commonly corrupted when lower/upper-cased with ASCII rules
-# or left without Turkish diacritics in formal UI/support copy.
 ASCII_TYPO_MAP: dict[str, str] = {
     "islem": "işlem",
     "isleminiz": "işleminiz",
     "islemler": "işlemler",
+    "islemleriniz": "işlemleriniz",
     "odeme": "ödeme",
     "odemeler": "ödemeler",
     "odemeniz": "ödemeniz",
     "cekim": "çekim",
+    "cekimler": "çekimler",
     "yatirim": "yatırım",
     "cuzdan": "cüzdan",
     "cuzdaniniz": "cüzdanınız",
+    "cuzdaniniza": "cüzdanınıza",
     "guvenlik": "güvenlik",
     "dogrulama": "doğrulama",
     "dogrulayin": "doğrulayın",
+    "dogrulandi": "doğrulandı",
     "sifre": "şifre",
     "sifreniz": "şifreniz",
+    "sifrenizi": "şifrenizi",
     "sifremi": "şifremi",
     "giris": "giriş",
     "cikis": "çıkış",
     "hosgeldiniz": "hoş geldiniz",
     "lutfen": "lütfen",
-    "destekle": "destekle",
     "tesekkur": "teşekkür",
     "tesekkurler": "teşekkürler",
     "musteri": "müşteri",
-    "kimlik": "kimlik",
     "uyari": "uyarı",
     "baglanti": "bağlantı",
     "baglantiniz": "bağlantınız",
     "hesabiniz": "hesabınız",
+    "hesabinizi": "hesabınızı",
     "basarisiz": "başarısız",
     "basarili": "başarılı",
-    "iptal": "iptal",
     "guncelleme": "güncelleme",
+    "guncellendi": "güncellendi",
     "ayarlarinizi": "ayarlarınızı",
-    "bildirimler": "bildirimler",
     "ulasilamadi": "ulaşılamadı",
     "kullanici": "kullanıcı",
     "gecersiz": "geçersiz",
@@ -51,21 +52,87 @@ ASCII_TYPO_MAP: dict[str, str] = {
     "turkiye": "Türkiye",
     "istanbul": "İstanbul",
     "izmir": "İzmir",
-    "ankara": "Ankara",
     "cerez": "çerez",
     "sozlesme": "sözleşme",
+    "onayla": "onayla",
+    "tamamlandi": "tamamlandı",
+    "gonderildi": "gönderildi",
+    "ucret": "ücret",
+    "ucreti": "ücreti",
 }
 
-# Proper nouns or common UI tokens intentionally exempt from diacritic checks
 EXEMPT_ASCII_WORDS: set[str] = {
     "kimlik",
     "iptal",
     "bildirimler",
     "ankara",
-    "destekle",
+    "onayla",
 }
 
-# Frequent untranslated English UI words that should rarely appear verbatim in Turkish UI text
+# Classic literal machine-translation calques in EN -> TR SaaS / fintech / support copy
+MT_CALQUE_RULES: list[tuple[str, str, str]] = [
+    (
+        r"\bprivacy policy\b",
+        r"\bözel politika\b",
+        "Use 'gizlilik politikası' instead of literal 'özel politika'.",
+    ),
+    (
+        r"\bterms of service\b",
+        r"\bservis şartları\b",
+        "Prefer idiomatic 'hizmet şartları' or 'kullanım koşulları'.",
+    ),
+    (
+        r"\bsupport ticket\b",
+        r"\bdestek bileti\b",
+        "Prefer 'destek talebi' over literal 'destek bileti' in Turkish UI.",
+    ),
+    (
+        r"\bsubmit a ticket\b",
+        r"\bbilet gönder\b",
+        "Prefer 'destek talebi oluştur' over literal 'bilet gönder'.",
+    ),
+    (
+        r"\breset your password\b",
+        r"\bşifrenizi tekrar ayarlayın\b",
+        "Prefer 'şifrenizi sıfırlayın'.",
+    ),
+    (
+        r"\bmake sense\b",
+        r"\bduyu yap",
+        "Use 'mantıklı olmak' instead of literal 'duyu yapmak'.",
+    ),
+    (
+        r"\btake a look\b",
+        r"\bbir bakış al",
+        "Use 'göz atın' instead of literal 'bir bakış al'.",
+    ),
+    (
+        r"\bfree trial\b",
+        r"\bbedava mahkeme\b",
+        "Mistranslation! Use 'ücretsiz deneme'.",
+    ),
+    (
+        r"\bcancel anytime\b",
+        r"\bherhangi bir zaman iptal\b",
+        "Prefer idiomatic 'istediğiniz zaman iptal edebilirsiniz'.",
+    ),
+    (
+        r"\blog in\b|\bsign in\b",
+        r"\biçeri gir\b",
+        "Prefer 'giriş yapın' or 'oturum açın'.",
+    ),
+    (
+        r"\bforgot password\b",
+        r"\bşifreyi unuttun\b",
+        "Prefer 'şifrenizi mi unuttunuz?' or 'şifremi unuttum'.",
+    ),
+    (
+        r"\bcontact us\b",
+        r"\bbize dokun\b",
+        "Use 'bize ulaşın' or 'bizimle iletişime geçin'.",
+    ),
+]
+
 ENGLISH_UI_LEAKS: set[str] = {
     "please",
     "verify",
@@ -109,7 +176,6 @@ ENGLISH_UI_LEAKS: set[str] = {
     "terms",
 }
 
-# Words commonly kept in English inside Turkish tech/crypto UI
 ALLOWLIST_IN_TR: set[str] = {
     "api",
     "cli",
@@ -175,38 +241,58 @@ def has_broken_combining_dot(text: str) -> bool:
     return bool(LOWER_I_DOT_RE.search(text))
 
 
-def find_ascii_turkish_typos(text: str) -> list[tuple[str, str]]:
+def find_ascii_turkish_typos(text: str, allowlist: set[str] | None = None) -> list[tuple[str, str]]:
     """Return list of (found_word, suggested_turkish_word) for high-confidence missing diacritics."""
+    extra_allow = allowlist or set()
     hits: list[tuple[str, str]] = []
     seen: set[str] = set()
     for match in WORD_RE.finditer(text):
         word = match.group(0)
         key = word.lower()
-        if key in EXEMPT_ASCII_WORDS or key not in ASCII_TYPO_MAP:
+        if key in EXEMPT_ASCII_WORDS or key in extra_allow or key not in ASCII_TYPO_MAP:
             continue
         suggested = ASCII_TYPO_MAP[key]
         if word != suggested and key not in seen:
-            # Avoid flagging proper Turkish forms that already contain diacritics
-            if tr_lower(word) == tr_lower(suggested) and word == suggested:
+            # Preserve capitalization if original was capitalized
+            if word[0].isupper() and suggested[0].islower():
+                suggested = tr_upper(suggested[0]) + suggested[1:]
+            if word == suggested:
                 continue
             seen.add(key)
             hits.append((word, suggested))
     return hits
 
 
-def find_untranslated_english_tokens(source: str, target: str) -> list[str]:
+def find_untranslated_english_tokens(
+    source: str,
+    target: str,
+    allowlist: set[str] | None = None,
+) -> list[str]:
     """Find English UI words from the source that leaked unchanged into the Turkish target."""
+    extra_allow = allowlist or set()
     src_tokens = {w.lower() for w in WORD_RE.findall(source)}
     found: list[str] = []
     seen: set[str] = set()
     for w in WORD_RE.findall(target):
         lw = w.lower()
-        if lw in ALLOWLIST_IN_TR or lw in seen:
+        if lw in ALLOWLIST_IN_TR or lw in extra_allow or lw in seen:
             continue
         if lw in ENGLISH_UI_LEAKS and lw in src_tokens:
             seen.add(lw)
             found.append(w)
     return found
+
+
+def find_mt_calques(source: str, target: str) -> list[tuple[str, str]]:
+    """Detect literal machine-translation calques when source matches an EN idiom."""
+    src_low = source.lower()
+    tgt_low = tr_lower(target)
+    hits: list[tuple[str, str]] = []
+    for src_pat, tgt_pat, advice in MT_CALQUE_RULES:
+        if re.search(src_pat, src_low) and re.search(tgt_pat, tgt_low):
+            m = re.search(tgt_pat, tgt_low)
+            hits.append((m.group(0) if m else tgt_pat, advice))
+    return hits
 
 
 def has_turkish_diacritics(text: str) -> bool:

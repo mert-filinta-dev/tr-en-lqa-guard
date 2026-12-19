@@ -6,7 +6,10 @@
 {"id": "ui.untranslated", "source": "Please confirm your security settings before continuing.", "target": "Please confirm your security settings before continuing."}
 {"id": "ui.english_leak", "source": "Your account balance is pending verification.", "target": "Hesap balance bilginiz verification bekliyor."}
 {"id": "ui.combining_dot", "source": "Transaction completed in Istanbul.", "target": "i\u0307şlem İstanbul'da tamamlandı."}
+{"id": "support.calque_ticket", "source": "Please submit a ticket to reach customer support.", "target": "Müşteri desteği ile iletişim için bilet gönder."}
+{"id": "legal.calque_privacy", "source": "Review our privacy policy before continuing.", "target": "Devam etmeden önce özel politika metnini okuyun."}
 {"id": "support.link_missing", "source": "Contact customer support at https://help.example.com for assistance.", "target": "Yardım için müşteri desteği ekibiyle iletişime geçin."}
 {"id": "ui.button_save_a", "source": "Save changes", "target": "Değişiklikleri kaydet"}
 {"id": "ui.button_save_b", "source": "Save changes", "target": "Değişiklikleri sakla"}
+{"id": "ui.suppressed_example", "source": "Open your dashboard.", "target": "Dashboard ekranını açın.", "ignore_rules": ["english-leak"]}
 {"id": "ui.clean_ok", "source": "Your wallet is protected with two-factor authentication.", "target": "Cüzdanınız iki adımlı doğrulama ile korunmaktadır."}

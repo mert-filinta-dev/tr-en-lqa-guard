@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>tr-en-lqa-guard Audit Report</title>
+<style>
+  :root {
+    --bg: #0b1120; --card: #111827; --border: #1f2937; --text: #f3f4f6;
+    --muted: #9ca3af; --accent: #22d3ee; --crit: #ef4444; --maj: #f59e0b; --min: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); padding: 28px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  .status-pill { background: #ef4444; color: #fff; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .kpi .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .bar-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; font-size: 13px; }
+  .bar-label { width: 130px; color: var(--muted); }
+  .bar-track { flex: 1; height: 8px; background: #1f2937; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #6366f1); }
+  .bar-val { width: 32px; text-align: right; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .pill { background: #1f2937; color: var(--text); border: 1px solid #374151; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .pill.active { background: var(--accent); color: #0b1120; border-color: var(--accent); font-weight: 700; }
+  input[type="search"] { flex: 1; min-width: 220px; background: #0f172a; border: 1px solid #374151; border-radius: 8px; padding: 8px 12px; color: var(--text); }
+  .btn { background: #1e293b; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; }
+  .card { background: #0f172a; border: 1px solid var(--border); border-left: 4px solid var(--min); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+  .card.critical { border-left-color: var(--crit); }
+  .card.major { border-left-color: var(--maj); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 12px; }
+  .tag { padding: 2px 8px; border-radius: 6px; font-weight: 700; text-transform: uppercase; font-size: 10px; background: #1f2937; }
+  .tag.critical { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .tag.major { background: rgba(245,158,11,.2); color: #fcd34d; }
+  .tag.minor { background: rgba(56,189,248,.2); color: #7dd3fc; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+  .pair div { background: #111827; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); word-break: break-word; }
+  .sug { margin-top: 8px; font-size: 12px; color: var(--accent); }
+  .muted { color: var(--muted); }
+  @media (max-width: 720px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>tr-en-lqa-guard Audit Report</h1>
+      <div class="muted" style="font-size:13px;margin-top:4px;">Direction: EN-TR &middot; Zero-dependency MQM-style LQA Report</div>
+    </div>
+    <span class="status-pill">FAIL &middot; 9.9/100</span>
+  </header>
+
+  <section class="grid">
+    <div class="kpi"><div class="lbl">MQM Score</div><div class="val">9.9</div></div>
+    <div class="kpi"><div class="lbl">Pass Rate</div><div class="val">26.7%</div></div>
+    <div class="kpi"><div class="lbl">Segments</div><div class="val">15</div></div>
+    <div class="kpi"><div class="lbl">Critical</div><div class="val" style="color:var(--crit)">4</div></div>
+    <div class="kpi"><div class="lbl">Major</div><div class="val" style="color:var(--maj)">9</div></div>
+    <div class="kpi"><div class="lbl">Minor</div><div class="val" style="color:var(--min)">4</div></div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin:0 0 12px;font-size:15px;">Issues by Category</h2>
+    <div class="bar-row"><span class="bar-label">terminology</span><div class="bar-track"><div class="bar-fill" style="width:24%"></div></div><span class="bar-val">4</span></div><div class="bar-row"><span class="bar-label">fluency</span><div class="bar-track"><div class="bar-fill" style="width:18%"></div></div><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">integrity</span><div class="bar-track"><div class="bar-fill" style="width:18%"></div></div><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">locale</span><div class="bar-track"><div class="bar-fill" style="width:12%"></div></div><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">orthography</span><div class="bar-track"><div class="bar-fill" style="width:12%"></div></div><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">accuracy</span><div class="bar-track"><div class="bar-fill" style="width:6%"></div></div><span class="bar-val">1</span></div><div class="bar-row"><span class="bar-label">completeness</span><div class="bar-track"><div class="bar-fill" style="width:6%"></div></div><span class="bar-val">1</span></div><div class="bar-row"><span class="bar-label">consistency</span><div class="bar-track"><div class="bar-fill" style="width:6%"></div></div><span class="bar-val">1</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="controls">
+      <button class="pill active" data-sev="all">All (17)</button>
+      <button class="pill" data-sev="critical">Critical (4)</button>
+      <button class="pill" data-sev="major">Major (9)</button>
+      <button class="pill" data-sev="minor">Minor (4)</button>
+      <input type="search" id="search" placeholder="Search segment ID, rule, message, or text..." />
+      <button class="btn" id="dlJson">Export JSON</button>
+      <button class="btn" id="dlCsv">Export CSV</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</div>
+<script>
+const REPORT = {"direction": "en-tr", "status": "FAIL", "quality_score": 9.9, "pass_rate": 26.7, "segments_checked": 15, "clean_segments": 4, "total_source_words": 91, "glossary_terms": 5, "total_penalty": 82.0, "counts_by_severity": {"critical": 4, "major": 9, "minor": 4, "info": 0}, "counts_by_category": {"terminology": 4, "fluency": 3, "integrity": 3, "locale": 2, "orthography": 2, "accuracy": 1, "completeness": 1, "consistency": 1}, "counts_by_rule": {"glossary-forbidden": 2, "glossary-missing": 2, "tr-mt-calque": 2, "currency-missing": 1, "english-leak": 1, "html-tag-mismatch": 1, "inconsistent-translation": 1, "placeholder-mismatch": 1, "tr-combining-dot": 1, "tr-missing-diacritics": 1, "tr-number-format": 1, "tr-percent-position": 1, "untranslated-segment": 1, "url-mismatch": 1}, "issues": [{"segment_id": "auth.missing_placeholder", "rule": "placeholder-mismatch", "severity": "critical", "category": "integrity", "message": "Placeholder mismatch: missing ['{code}'].", "source_excerpt": "Hello {user_name}, your 2FA code is {code}.", "target_excerpt": "Merhaba {user_name}, iki adımlı doğrulama kodunuz gönderildi.", "suggestion": "Preserve all format variables verbatim in the target string."}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "tr-number-format", "severity": "minor", "category": "locale", "message": "English-style number format found in Turkish target: ['1,250.50'].", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Use Turkish separators: dot for thousands and comma for decimals (e.g., 1.250,50)."}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "currency-missing", "severity": "major", "category": "accuracy", "message": "Currency symbol/code from source (['$']) missing in target.", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": ""}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "tr-missing-diacritics", "severity": "minor", "category": "orthography", "message": "Possible missing Turkish diacritics: Cuzdan -> Cüzdan, cekim -> çekim, isleminiz -> işleminiz, tamamlandi -> tamamlandı.", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Restore proper Turkish characters (ç, ğ, ı, İ, ö, ş, ü)."}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "glossary-forbidden", "severity": "major", "category": "terminology", "message": "Forbidden term 'cuzdan' used for source term 'wallet'.", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Use preferred term(s): cüzdan"}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "glossary-missing", "severity": "major", "category": "terminology", "message": "Source term 'wallet' missing approved translation (cüzdan).", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Include approved term: cüzdan"}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "glossary-forbidden", "severity": "major", "category": "terminology", "message": "Forbidden term 'cekim' used for source term 'withdrawal'.", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Use preferred term(s): çekim, para çekme"}, {"segment_id": "wallet.withdraw_bad_tr", "rule": "glossary-missing", "severity": "major", "category": "terminology", "message": "Source term 'withdrawal' missing approved translation (çekim / para çekme).", "source_excerpt": "Your withdrawal of $1,250.50 to wallet {addr} is complete.", "target_excerpt": "Cuzdan {addr} adresine 1,250.50 cekim isleminiz tamamlandi.", "suggestion": "Include approved term: çekim"}, {"segment_id": "wallet.fee_percent", "rule": "tr-percent-position", "severity": "minor", "category": "locale", "message": "Percent sign appears after the number in Turkish target.", "source_excerpt": "Network fee is 2.5% of the withdrawal amount.", "target_excerpt": "Ağ ücreti çekim tutarının 2.5% kadarıdır.", "suggestion": "In Turkish typography, place '%' before the number (e.g., %25)."}, {"segment_id": "wallet.tag_broken", "rule": "html-tag-mismatch", "severity": "critical", "category": "integrity", "message": "HTML/XML tag mismatch: missing=['<b>', '<\/b>'], extra=[].", "source_excerpt": "Click <b>Confirm<\/b> to approve your deposit.", "target_excerpt": "Para yatırma işlemini onaylamak için Onayla düğmesine tıklayın.", "suggestion": ""}, {"segment_id": "ui.untranslated", "rule": "untranslated-segment", "severity": "critical", "category": "completeness", "message": "Target string is identical to English source.", "source_excerpt": "Please confirm your security settings before continuing.", "target_excerpt": "Please confirm your security settings before continuing.", "suggestion": ""}, {"segment_id": "ui.english_leak", "rule": "english-leak", "severity": "major", "category": "fluency", "message": "Untranslated English UI token(s) in Turkish target: ['balance', 'verification'].", "source_excerpt": "Your account balance is pending verification.", "target_excerpt": "Hesap balance bilginiz verification bekliyor.", "suggestion": ""}, {"segment_id": "ui.combining_dot", "rule": "tr-combining-dot", "severity": "major", "category": "orthography", "message": "Broken Unicode combining dot ('i\\u0307') detected from ASCII lowercasing of 'İ'.", "source_excerpt": "Transaction completed in Istanbul.", "target_excerpt": "i̇şlem İstanbul'da tamamlandı.", "suggestion": "Normalize Turkish casing using İ->i and I->ı rules (strip U+0307)."}, {"segment_id": "support.calque_ticket", "rule": "tr-mt-calque", "severity": "major", "category": "fluency", "message": "Literal machine-translation calque detected: 'bilet gönder'.", "source_excerpt": "Please submit a ticket to reach customer support.", "target_excerpt": "Müşteri desteği ile iletişim için bilet gönder.", "suggestion": "Prefer 'destek talebi oluştur' over literal 'bilet gönder'."}, {"segment_id": "legal.calque_privacy", "rule": "tr-mt-calque", "severity": "major", "category": "fluency", "message": "Literal machine-translation calque detected: 'özel politika'.", "source_excerpt": "Review our privacy policy before continuing.", "target_excerpt": "Devam etmeden önce özel politika metnini okuyun.", "suggestion": "Use 'gizlilik politikası' instead of literal 'özel politika'."}, {"segment_id": "support.link_missing", "rule": "url-mismatch", "severity": "critical", "category": "integrity", "message": "URL mismatch: missing=['https://help.example.com'], extra=[].", "source_excerpt": "Contact customer support at https://help.example.com for assistance.", "target_excerpt": "Yardım için müşteri desteği ekibiyle iletişime geçin.", "suggestion": ""}, {"segment_id": "ui.button_save_b", "rule": "inconsistent-translation", "severity": "minor", "category": "consistency", "message": "Same source text has inconsistent translations across project.", "source_excerpt": "Save changes", "target_excerpt": "Değişiklikleri sakla", "suggestion": "Align with most frequent translation: Değişiklikleri kaydet"}]};
+let activeSev = "all";
+const listEl = document.getElementById("list");
+const searchEl = document.getElementById("search");
+function esc(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+function render() {
+  const q = searchEl.value.trim().toLowerCase();
+  const items = REPORT.issues.filter(i => {
+    if (activeSev !== "all" && i.severity !== activeSev) return false;
+    if (!q) return true;
+    return [i.segment_id, i.rule, i.category, i.message, i.source_excerpt, i.target_excerpt, i.suggestion].join(" ").toLowerCase().includes(q);
+  });
+  if (!items.length) {
+    listEl.innerHTML = '<p class="muted">No matching findings.</p>';
+    return;
+  }
+  listEl.innerHTML = items.map(i => `
+    <div class="card ${esc(i.severity)}">
+      <div class="meta">
+        <span class="tag ${esc(i.severity)}">${esc(i.severity)}</span>
+        <strong>${esc(i.segment_id)}</strong>
+        <span class="muted">${esc(i.rule)} &middot; ${esc(i.category)}</span>
+      </div>
+      <div>${esc(i.message)}</div>
+      <div class="pair">
+        <div><span class="muted">SRC:</span> ${esc(i.source_excerpt)}</div>
+        <div><span class="muted">TGT:</span> ${esc(i.target_excerpt)}</div>
+      </div>
+      ${i.suggestion ? `<div class="sug">&#8594; ${esc(i.suggestion)}</div>` : ""}
+    </div>
+  `).join("");
+}
+document.querySelectorAll(".pill").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  activeSev = btn.dataset.sev;
+  render();
+}));
+searchEl.addEventListener("input", render);
+function download(name, content, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+}
+document.getElementById("dlJson").onclick = () => download("lqa-report.json", JSON.stringify(REPORT, null, 2), "application/json");
+document.getElementById("dlCsv").onclick = () => {
+  const cols = ["segment_id","severity","rule","category","message","source_excerpt","target_excerpt","suggestion"];
+  const rows = [cols.join(",")].concat(REPORT.issues.map(i => cols.map(c => `"${String(i[c]||"").replace(/"/g,'""')}"`).join(",")));
+  download("lqa-report.csv", rows.join("\n"), "text/csv");
+};
+render();
+</script>
+</body>
+</html>

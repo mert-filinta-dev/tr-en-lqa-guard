@@ -1,16 +1,18 @@
-"""Zero-dependency parsers for JSON, JSONL, CSV, TSV, and gettext PO localization files."""
+"""Zero-dependency parsers for JSON, JSONL, CSV, TSV, gettext PO, Android XML, and iOS .strings."""
 
 from __future__ import annotations
 
 import csv
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 from .models import Segment
 
 _PO_STRING_RE = re.compile(r'^"(.*)"$')
+_IOS_STRINGS_RE = re.compile(r'^\s*"((?:\\.|[^"\\])*)"\s*=\s*"((?:\\.|[^"\\])*)"\s*;')
 
 
 def _unescape_po(raw: str) -> str:
@@ -25,21 +27,16 @@ def _unescape_po(raw: str) -> str:
 
 
 def load_glossary(path: str | Path) -> dict[str, dict[str, Any]]:
-    """Load glossary rules from JSON or CSV.
-
-    Normalized format:
-        {source_term_lower: {"source": str, "preferred": list[str], "forbidden": list[str]}}
-    """
+    """Load glossary rules from JSON or CSV/TSV."""
     p = Path(path)
     glossary: dict[str, dict[str, Any]] = {}
     if p.suffix.lower() == ".json":
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and "terms" in data and isinstance(data["terms"], list):
             items = data["terms"]
         elif isinstance(data, list):
             items = data
         elif isinstance(data, dict):
-            # Simple mapping: {"wallet": "cüzdan"} or {"wallet": {"preferred": [...], "forbidden": [...]}}
             for src, spec in data.items():
                 if isinstance(spec, str):
                     glossary[src.strip().lower()] = {
@@ -86,7 +83,6 @@ def load_glossary(path: str | Path) -> dict[str, dict[str, Any]]:
             }
         return glossary
 
-    # CSV/TSV glossary: columns source, preferred (or target), optional forbidden (pipe-separated)
     delim = "\t" if p.suffix.lower() == ".tsv" else ","
     with p.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, delimiter=delim)
@@ -114,6 +110,16 @@ def _extract_max_length(val: Any) -> int | None:
         return None
 
 
+def _extract_ignore_rules(val: Any) -> tuple[str, ...]:
+    if not val:
+        return ()
+    if isinstance(val, str):
+        return tuple(x.strip() for x in val.split(",") if x.strip())
+    if isinstance(val, (list, tuple)):
+        return tuple(str(x).strip() for x in val if str(x).strip())
+    return ()
+
+
 def _parse_record(idx: int, obj: dict[str, Any]) -> Segment | None:
     src = obj.get("source")
     if src is None:
@@ -130,54 +136,52 @@ def _parse_record(idx: int, obj: dict[str, Any]) -> Segment | None:
         target=str(tgt),
         context=str(obj.get("context") or ""),
         max_length=_extract_max_length(obj.get("max_length")),
+        ignore_rules=_extract_ignore_rules(obj.get("ignore_rules")),
     )
 
 
-def load_segments(path: str | Path, target_path: str | Path | None = None) -> list[Segment]:
-    """Load source/target segments from JSON, JSONL, CSV, TSV, or gettext PO files.
+def _load_keyed_map(path: Path) -> dict[str, str]:
+    ext = path.suffix.lower()
+    if ext == ".json":
+        return _flatten_json(json.loads(path.read_text(encoding="utf-8-sig")))
+    if ext == ".xml":
+        return _parse_android_xml(path.read_text(encoding="utf-8-sig"))
+    if ext == ".strings":
+        return _parse_ios_strings(path.read_text(encoding="utf-8-sig"))
+    raise ValueError(f"Unsupported paired format: {ext} (expected .json, .xml, or .strings)")
 
-    If target_path is supplied, both files are treated as flat/nested i18n JSON maps
-    keyed by identical dot-paths.
-    """
+
+def load_segments(path: str | Path, target_path: str | Path | None = None) -> list[Segment]:
+    """Load source/target segments from JSON, JSONL, CSV, TSV, PO, Android XML, or iOS .strings."""
     p = Path(path)
     if target_path is not None:
-        src_map = _flatten_json(json.loads(p.read_text(encoding="utf-8-sig")))
-        tgt_map = _flatten_json(json.loads(Path(target_path).read_text(encoding="utf-8-sig")))
-        segments: list[Segment] = []
-        for key, src_val in src_map.items():
-            segments.append(
-                Segment(
-                    segment_id=key,
-                    source=src_val,
-                    target=tgt_map.get(key, ""),
-                )
-            )
-        return segments
+        src_map = _load_keyed_map(p)
+        tgt_map = _load_keyed_map(Path(target_path))
+        return [
+            Segment(segment_id=key, source=src_val, target=tgt_map.get(key, ""))
+            for key, src_val in src_map.items()
+        ]
 
     ext = p.suffix.lower()
     if ext == ".jsonl":
-        segments = []
+        segments: list[Segment] = []
         for idx, line in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), start=1):
             line = line.strip()
             if not line:
                 continue
             obj = json.loads(line)
-            if isinstance(obj, dict):
-                seg = _parse_record(idx, obj)
-                if seg:
-                    segments.append(seg)
+            if isinstance(obj, dict) and (seg := _parse_record(idx, obj)) is not None:
+                segments.append(seg)
         return segments
 
     if ext == ".json":
         data = json.loads(p.read_text(encoding="utf-8-sig"))
         if isinstance(data, list):
-            segments = []
-            for idx, item in enumerate(data, start=1):
-                if isinstance(item, dict):
-                    seg = _parse_record(idx, item)
-                    if seg:
-                        segments.append(seg)
-            return segments
+            return [
+                seg
+                for idx, item in enumerate(data, start=1)
+                if isinstance(item, dict) and (seg := _parse_record(idx, item)) is not None
+            ]
         if isinstance(data, dict):
             if "segments" in data and isinstance(data["segments"], list):
                 return [
@@ -185,12 +189,10 @@ def load_segments(path: str | Path, target_path: str | Path | None = None) -> li
                     for idx, item in enumerate(data["segments"], start=1)
                     if isinstance(item, dict) and (seg := _parse_record(idx, item)) is not None
                 ]
-            # Dict mapping key -> {"source": ..., "target": ...}
             segments = []
             for idx, (k, v) in enumerate(data.items(), start=1):
                 if isinstance(v, dict):
-                    v_with_id = {"id": k, **v}
-                    seg = _parse_record(idx, v_with_id)
+                    seg = _parse_record(idx, {"id": k, **v})
                     if seg:
                         segments.append(seg)
             if segments:
@@ -211,7 +213,10 @@ def load_segments(path: str | Path, target_path: str | Path | None = None) -> li
     if ext == ".po":
         return _parse_po(p.read_text(encoding="utf-8-sig"))
 
-    raise ValueError(f"Unsupported file format: {ext} (expected .json, .jsonl, .csv, .tsv, .po)")
+    raise ValueError(
+        f"Unsupported file format: {ext} "
+        "(expected .json, .jsonl, .csv, .tsv, .po; or paired .json/.xml/.strings with --target)"
+    )
 
 
 def _flatten_json(obj: Any, prefix: str = "") -> dict[str, str]:
@@ -224,6 +229,29 @@ def _flatten_json(obj: Any, prefix: str = "") -> dict[str, str]:
             elif isinstance(v, str):
                 flat[full] = v
     return flat
+
+
+def _parse_android_xml(content: str) -> dict[str, str]:
+    root = ET.fromstring(content)
+    out: dict[str, str] = {}
+    for el in root.findall("string"):
+        name = el.attrib.get("name")
+        if not name:
+            continue
+        if el.attrib.get("translatable", "true").lower() == "false":
+            continue
+        text = "".join(el.itertext())
+        out[name] = text.replace(r"\'", "'").replace(r"\"", '"').replace(r"\n", "\n")
+    return out
+
+
+def _parse_ios_strings(content: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in content.splitlines():
+        m = _IOS_STRINGS_RE.match(line)
+        if m:
+            out[_unescape_po(m.group(1))] = _unescape_po(m.group(2))
+    return out
 
 
 def _parse_po(content: str) -> list[Segment]:
@@ -241,14 +269,7 @@ def _parse_po(content: str) -> list[Segment]:
         ctx = "".join(current_ctx)
         if src:
             index += 1
-            segments.append(
-                Segment(
-                    segment_id=f"po-{index:04d}",
-                    source=src,
-                    target=tgt,
-                    context=ctx,
-                )
-            )
+            segments.append(Segment(segment_id=f"po-{index:04d}", source=src, target=tgt, context=ctx))
         current_id = []
         current_str = []
         current_ctx = []
