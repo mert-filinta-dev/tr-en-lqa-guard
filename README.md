@@ -12,6 +12,10 @@ Audit, score, auto-fix, and ship **EN↔TR** product localization, mobile app st
 
 ---
 
+## What's New in v2.1
+
+- **Live Local Web Studio (`lqa-guard ui`)** — Interactive zero-dependency localhost web app (`http://127.0.0.1:8765`) with **single-pair**, **batch JSONL**, and **file upload** modes, live **Audit**, safe **Auto-Fix** with before/after diffs, instant re-audit, and one-click HTML/JSON/CSV/Markdown/SARIF downloads.
+
 ## What's New in v2.0
 
 - **Interactive Offline HTML Dashboard (`--format html`)** — Dark-theme single-file report with MQM KPI cards, category breakdown bars, severity filters, live search, side-by-side `SRC`/`TGT` diff cards, and one-click JSON/CSV export.

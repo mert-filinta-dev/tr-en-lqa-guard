@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tr-en-lqa-guard"
-version = "2.0.0"
+version = "2.1.0"
 description = "Zero-dependency Turkish <-> English Localization QA, Auto-Fix & Interactive Dashboard platform with MQM scoring, SARIF 2.1.0, and CI exit codes."
 readme = "README.md"
 license = {text = "MIT"}

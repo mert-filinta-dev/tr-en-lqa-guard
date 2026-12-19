@@ -20,6 +20,7 @@ from lqa_guard.reporters import (
     format_terminal,
 )
 from lqa_guard.turkish import find_mt_calques, has_broken_combining_dot, tr_lower, tr_upper
+from lqa_guard.web import create_server
 
 
 class TurkishHelpersTests(unittest.TestCase):
@@ -303,6 +304,60 @@ class ParsersReportersCliTests(unittest.TestCase):
             cli_main(["check-pair", "--source", "Code: {code}", "--target", "Kod: {code}", "--fail-on", "critical"]),
             0,
         )
+
+
+class WebStudioTests(unittest.TestCase):
+    def test_web_ui_endpoints(self) -> None:
+        import threading
+        import urllib.request
+
+        server = create_server(host="127.0.0.1", port=0)
+        port = server.server_port
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            html_page = urllib.request.urlopen(f"http://127.0.0.1:{port}/").read().decode("utf-8")
+            self.assertIn("tr-en-lqa-guard Studio", html_page)
+
+            health = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health").read().decode("utf-8"))
+            self.assertEqual(health["status"], "ok")
+
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/audit",
+                data=json.dumps(
+                    {
+                        "mode": "pair",
+                        "direction": "en-tr",
+                        "source": "Code: {code}",
+                        "target": "Cuzdan kod gonderildi",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            audit_res = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
+            self.assertEqual(audit_res["report"]["status"], "FAIL")
+            self.assertIn("html", audit_res["exports"])
+
+            fix_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/fix",
+                data=json.dumps(
+                    {
+                        "mode": "pair",
+                        "direction": "en-tr",
+                        "source": "Wallet fee 2.5%",
+                        "target": "Cuzdan  2.5% .",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            fix_res = json.loads(urllib.request.urlopen(fix_req).read().decode("utf-8"))
+            self.assertEqual(fix_res["changed_count"], 1)
+            self.assertEqual(fix_res["fixed_segments"][0]["target"], "Cüzdan %2,5.")
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

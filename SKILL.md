@@ -13,6 +13,11 @@ Deterministic, zero-dependency Python platform for auditing **and safely auto-fi
 
 ## Commands
 
+### Launch interactive local Web Studio UI
+```bash
+python -m lqa_guard ui --port 8765
+```
+
 ### Audit & generate an interactive offline HTML dashboard
 ```bash
 python -m lqa_guard audit path/to/strings.jsonl --glossary path/to/glossary.json --format html --output report.html

@@ -22,6 +22,7 @@ from .reporters import (
     format_sarif,
     format_terminal,
 )
+from .web import serve_ui
 
 SAMPLE_GLOSSARY = {
     "terms": [
@@ -208,12 +209,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg = sub.add_parser("init-config", help="Write a starter .lqa-guard.json policy file.")
     p_cfg.add_argument("output", nargs="?", default=".lqa-guard.json")
 
+    p_ui = sub.add_parser("ui", help="Launch the interactive local web studio UI in your browser.")
+    p_ui.add_argument("--host", default="127.0.0.1")
+    p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument("--no-browser", action="store_true", help="Do not auto-open the browser.")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "ui":
+        serve_ui(host=args.host, port=args.port, open_browser=not args.no_browser)
+        return 0
 
     if args.command == "init-glossary":
         out = Path(args.output)
