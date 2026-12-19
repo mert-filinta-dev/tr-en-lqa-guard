@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import re
 from collections import Counter, defaultdict
 from typing import Any
@@ -10,6 +11,7 @@ from .models import Issue, Segment, Severity
 from .turkish import (
     SUSPICIOUS_ASCII_TR_I_RE,
     find_ascii_turkish_typos,
+    find_missing_apostrophes,
     find_mt_calques,
     find_untranslated_english_tokens,
     has_broken_combining_dot,
@@ -119,7 +121,6 @@ def check_tags_and_entities(seg: Segment) -> list[Issue]:
         )
     return issues
 
-
 def check_urls_and_emails(seg: Segment) -> list[Issue]:
     issues: list[Issue] = []
     src_urls = Counter(URL_RE.findall(seg.source))
@@ -152,7 +153,6 @@ def check_urls_and_emails(seg: Segment) -> list[Issue]:
             )
         )
     return issues
-
 
 def check_numbers_and_currency(seg: Segment, direction: str) -> list[Issue]:
     issues: list[Issue] = []
@@ -221,7 +221,6 @@ def check_numbers_and_currency(seg: Segment, direction: str) -> list[Issue]:
             )
         )
     return issues
-
 
 def check_newlines(seg: Segment) -> list[Issue]:
     src_nl = seg.source.count("\n")
@@ -296,6 +295,22 @@ def check_turkish_quality(
             )
         )
 
+    ap_hits = find_missing_apostrophes(seg.target)
+    if ap_hits:
+        pairs = ", ".join(f"{w} -> {s}" for w, s in ap_hits[:4])
+        issues.append(
+            Issue(
+                segment_id=seg.segment_id,
+                rule="tr-missing-apostrophe",
+                severity=Severity.MINOR,
+                category="orthography",
+                message=f"Missing Turkish apostrophe on proper noun/acronym: {pairs}.",
+                source_excerpt=_excerpt(seg.source),
+                target_excerpt=_excerpt(seg.target),
+                suggestion="Separate case suffixes from proper nouns and acronyms with an apostrophe (e.g., İstanbul'da, API'yi).",
+            )
+        )
+
     if enable_calques:
         for calque, advice in find_mt_calques(seg.source, seg.target):
             issues.append(
@@ -342,7 +357,6 @@ def check_turkish_quality(
                 )
             )
     return issues
-
 
 def check_length_and_ui_bounds(
     seg: Segment,
@@ -392,7 +406,6 @@ def check_length_and_ui_bounds(
                 )
             )
     return issues
-
 
 def check_spacing_and_punctuation(seg: Segment) -> list[Issue]:
     issues: list[Issue] = []
@@ -461,7 +474,6 @@ def check_spacing_and_punctuation(seg: Segment) -> list[Issue]:
         )
     return issues
 
-
 def check_glossary(seg: Segment, glossary: dict[str, dict[str, Any]], direction: str) -> list[Issue]:
     if not glossary:
         return []
@@ -514,7 +526,6 @@ def check_glossary(seg: Segment, glossary: dict[str, dict[str, Any]], direction:
                 )
     return issues
 
-
 def check_consistency(segments: list[Segment]) -> list[Issue]:
     by_source: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for seg in segments:
@@ -544,4 +555,42 @@ def check_consistency(segments: list[Segment]) -> list[Issue]:
                         suggestion=f"Align with most frequent translation: {_excerpt(canonical)}",
                     )
                 )
+    return issues
+
+
+def check_fuzzy_consistency(segments: list[Segment], max_pairs: int = 250) -> list[Issue]:
+    """Flag near-duplicate source strings (>= 0.85 similarity) with very divergent translations (< 0.45)."""
+    valid = [(s.segment_id, s.source.strip(), s.target.strip()) for s in segments if len(s.source.strip()) >= 12 and s.target.strip()]
+    issues: list[Issue] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    checked = 0
+    for i in range(len(valid)):
+        for j in range(i + 1, len(valid)):
+            if checked >= max_pairs:
+                return issues
+            id_a, src_a, tgt_a = valid[i]
+            id_b, src_b, tgt_b = valid[j]
+            if src_a == src_b or (src_a, src_b) in seen_pairs:
+                continue
+            checked += 1
+            src_sim = difflib.SequenceMatcher(None, src_a.lower(), src_b.lower()).ratio()
+            if src_sim >= 0.85:
+                tgt_sim = difflib.SequenceMatcher(None, tgt_a.lower(), tgt_b.lower()).ratio()
+                if tgt_sim < 0.45:
+                    seen_pairs.add((src_a, src_b))
+                    issues.append(
+                        Issue(
+                            segment_id=id_b,
+                            rule="fuzzy-inconsistency",
+                            severity=Severity.INFO,
+                            category="consistency",
+                            message=(
+                                f"Source is {src_sim:.0%} similar to '{id_a}', "
+                                f"but targets are only {tgt_sim:.0%} similar."
+                            ),
+                            source_excerpt=_excerpt(src_b),
+                            target_excerpt=_excerpt(tgt_b),
+                            suggestion=f"Compare with '{id_a}': {_excerpt(tgt_a)}",
+                        )
+                    )
     return issues

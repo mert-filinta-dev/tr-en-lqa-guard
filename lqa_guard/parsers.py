@@ -1,4 +1,4 @@
-"""Zero-dependency parsers for JSON, JSONL, CSV, TSV, gettext PO, Android XML, and iOS .strings."""
+"""Zero-dependency parsers for JSON, JSONL, CSV, TSV, PO, XLIFF, TMX, Android XML, and iOS .strings."""
 
 from __future__ import annotations
 
@@ -213,10 +213,77 @@ def load_segments(path: str | Path, target_path: str | Path | None = None) -> li
     if ext == ".po":
         return _parse_po(p.read_text(encoding="utf-8-sig"))
 
+    if ext in {".xliff", ".xlf"}:
+        return _parse_xliff(p.read_text(encoding="utf-8-sig"))
+
+    if ext == ".tmx":
+        return _parse_tmx(p.read_text(encoding="utf-8-sig"))
+
     raise ValueError(
         f"Unsupported file format: {ext} "
-        "(expected .json, .jsonl, .csv, .tsv, .po; or paired .json/.xml/.strings with --target)"
+        "(expected .json, .jsonl, .csv, .tsv, .po, .xliff, .xlf, .tmx; or paired .json/.xml/.strings with --target)"
     )
+
+
+def _strip_ns(tag: str) -> str:
+    return tag.split("}", 1)[1] if "}" in tag else tag
+
+
+def _parse_xliff(content: str) -> list[Segment]:
+    """Parse XLIFF 1.2 and 2.0 translation units."""
+    root = ET.fromstring(content)
+    segments: list[Segment] = []
+    idx = 0
+    for el in root.iter():
+        local = _strip_ns(el.tag)
+        if local not in {"trans-unit", "unit"}:
+            continue
+        seg_id = el.attrib.get("id") or f"xlf-{idx + 1:04d}"
+        src_el = None
+        tgt_el = None
+        for child in el.iter():
+            cname = _strip_ns(child.tag)
+            if cname == "source" and src_el is None:
+                src_el = child
+            elif cname == "target" and tgt_el is None:
+                tgt_el = child
+        if src_el is None:
+            continue
+        idx += 1
+        src_text = "".join(src_el.itertext()).strip()
+        tgt_text = "".join(tgt_el.itertext()).strip() if tgt_el is not None else ""
+        if src_text:
+            segments.append(Segment(segment_id=seg_id, source=src_text, target=tgt_text))
+    return segments
+
+
+def _parse_tmx(content: str) -> list[Segment]:
+    """Parse TMX 1.4 bilingual translation memory units (prefers en -> tr pairing when present)."""
+    root = ET.fromstring(content)
+    segments: list[Segment] = []
+    idx = 0
+    xml_lang = "{http://www.w3.org/XML/1998/namespace}lang"
+    for tu in root.iter():
+        if _strip_ns(tu.tag) != "tu":
+            continue
+        variants: list[tuple[str, str]] = []
+        for tuv in tu:
+            if _strip_ns(tuv.tag) != "tuv":
+                continue
+            lang = (tuv.attrib.get(xml_lang) or tuv.attrib.get("lang") or "").lower()
+            seg_el = next((c for c in tuv if _strip_ns(c.tag) == "seg"), None)
+            if seg_el is not None:
+                variants.append((lang, "".join(seg_el.itertext()).strip()))
+        if len(variants) < 2:
+            continue
+        en_v = next((t for l, t in variants if l.startswith("en")), None)
+        tr_v = next((t for l, t in variants if l.startswith("tr")), None)
+        src_text, tgt_text = (en_v, tr_v) if (en_v is not None and tr_v is not None) else (variants[0][1], variants[1][1])
+        idx += 1
+        seg_id = tu.attrib.get("tuid") or f"tmx-{idx:04d}"
+        if src_text:
+            segments.append(Segment(segment_id=seg_id, source=src_text, target=tgt_text))
+    return segments
 
 
 def _flatten_json(obj: Any, prefix: str = "") -> dict[str, str]:

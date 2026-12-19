@@ -3,9 +3,9 @@ name: tr-en-lqa-guard
 description: Zero-dependency Turkish <-> English Localization QA, Auto-Fix, and interactive HTML/SARIF audit platform. Checks placeholders, HTML tags, URLs/emails, numbers, currency, Turkish I/İ/ı/i casing, missing diacritics, MT calques, English leaks, glossary terms, length bounds, spacing, and consistency. Outputs MQM scores (0-100) in terminal, JSON, Markdown, CSV, interactive HTML dashboard, SARIF 2.1.0, and GitHub Actions annotations.
 ---
 
-# tr-en-lqa-guard (v2.0)
+# tr-en-lqa-guard (v3.0)
 
-Deterministic, zero-dependency Python platform for auditing **and safely auto-fixing** Turkish ↔ English translations, mobile i18n bundles (`.json`, `.xml`, `.strings`, `.po`), and LLM evaluation pairs (`.jsonl`, `.csv`, `.tsv`).
+Deterministic, zero-dependency Python platform for auditing **and safely auto-fixing** Turkish ↔ English translations, **XLIFF/TMX CAT files**, mobile i18n bundles (`.json`, `.xml`, `.strings`, `.po`), recursive directories, and LLM evaluation pairs (`.jsonl`, `.csv`, `.tsv`).
 
 ## Requirements
 

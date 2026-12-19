@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lqa_guard import AuditConfig, Segment, Severity, audit_file, audit_segments, autofix_text
+from lqa_guard import AuditConfig, Segment, Severity, audit_directory, audit_file, audit_segments, autofix_text
 from lqa_guard.cli import main as cli_main
 from lqa_guard.parsers import load_glossary, load_segments
 from lqa_guard.reporters import (
@@ -19,7 +19,7 @@ from lqa_guard.reporters import (
     format_sarif,
     format_terminal,
 )
-from lqa_guard.turkish import find_mt_calques, has_broken_combining_dot, tr_lower, tr_upper
+from lqa_guard.turkish import find_missing_apostrophes, find_mt_calques, has_broken_combining_dot, tr_lower, tr_upper
 from lqa_guard.web import create_server
 
 
@@ -358,6 +358,81 @@ class WebStudioTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class V3EnterpriseTests(unittest.TestCase):
+    def test_xliff_and_tmx_parsers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            xlf = Path(td) / "sample.xliff"
+            xlf.write_text(
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">'
+                '<file source-language="en" target-language="tr"><body>'
+                '<trans-unit id="tu-1"><source>Hello {name}</source><target>Merhaba {name}</target></trans-unit>'
+                '<trans-unit id="tu-2"><source>Code: {code}</source><target>Kod gönderildi</target></trans-unit>'
+                '</body></file></xliff>',
+                encoding="utf-8",
+            )
+            segs = load_segments(xlf)
+            self.assertEqual(len(segs), 2)
+            self.assertEqual(audit_file(xlf).status, "FAIL")
+
+            tmx = Path(td) / "memory.tmx"
+            tmx.write_text(
+                '<?xml version="1.0" encoding="utf-8"?><tmx version="1.4"><body>'
+                '<tu tuid="m1"><tuv xml:lang="en"><seg>Save changes</seg></tuv>'
+                '<tuv xml:lang="tr"><seg>Değişiklikleri kaydet</seg></tuv></tu>'
+                '</body></tmx>',
+                encoding="utf-8",
+            )
+            tmx_segs = load_segments(tmx)
+            self.assertEqual(len(tmx_segs), 1)
+            self.assertEqual(tmx_segs[0].target, "Değişiklikleri kaydet")
+
+    def test_turkish_missing_apostrophe_check_and_autofix(self) -> None:
+        hits = find_missing_apostrophes("İstanbulda Bitgetde APIyi kullanın.")
+        pairs = dict(hits)
+        self.assertEqual(pairs["İstanbulda"], "İstanbul'da")
+        self.assertEqual(pairs["Bitgetde"], "Bitget'de")
+        self.assertEqual(pairs["APIyi"], "API'yi")
+
+        report = audit_segments([Segment("ap-1", "Use API in Istanbul.", "İstanbulda APIyi kullanın.")])
+        self.assertIn("tr-missing-apostrophe", {i.rule for i in report.issues})
+
+        fixed = autofix_text("Use API in Istanbul.", "İstanbulda APIyi kullanın.")
+        self.assertEqual(fixed.fixed, "İstanbul'da API'yi kullanın.")
+        self.assertIn("tr-missing-apostrophe", fixed.applied)
+
+    def test_fuzzy_consistency_check(self) -> None:
+        segs = [
+            Segment("fz-1", "Please verify your account email address", "Lütfen hesap e-posta adresinizi doğrulayın"),
+            Segment("fz-2", "Please verify your account email address!", "İşlem tamamlandı"),
+        ]
+        report = audit_segments(segs)
+        self.assertIn("fuzzy-inconsistency", {i.rule for i in report.issues})
+
+    def test_expanded_mt_calques(self) -> None:
+        report = audit_segments(
+            [
+                Segment("cq-2", "Read more about changes.", "Daha fazla oku."),
+                Segment("cq-3", "Please save changes.", "Değişiklikleri kurtar."),
+            ]
+        )
+        calques = [i for i in report.issues if i.rule == "tr-mt-calque"]
+        self.assertEqual(len(calques), 2)
+
+    def test_recursive_directory_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sub = Path(td) / "mobile"
+            sub.mkdir()
+            (sub / "a.jsonl").write_text(
+                json.dumps({"id": "1", "source": "Hi {x}", "target": "Merhaba"}) + "\n", encoding="utf-8"
+            )
+            (Path(td) / "b.csv").write_text("id,source,target\n2,Save,Kaydet\n", encoding="utf-8")
+            report = audit_directory(td)
+            self.assertEqual(report.segments_checked, 2)
+            self.assertEqual(report.status, "FAIL")
+            self.assertTrue(any("mobile/a.jsonl::1" == i.segment_id for i in report.issues))
 
 
 if __name__ == "__main__":

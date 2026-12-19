@@ -5,7 +5,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .turkish import ASCII_TYPO_MAP, COMBINING_DOT_ABOVE, EXEMPT_ASCII_WORDS, WORD_RE, tr_upper
+from .turkish import (
+    ACRONYM_APOSTROPHE_RE,
+    ASCII_TYPO_MAP,
+    COMBINING_DOT_ABOVE,
+    EXEMPT_ASCII_WORDS,
+    PROPER_NOUN_APOSTROPHE_RE,
+    WORD_RE,
+    tr_upper,
+)
 
 # Tokens that must NEVER be altered during auto-fixing (URLs, emails, placeholders, HTML tags)
 _PROTECTED_RE = re.compile(
@@ -94,6 +102,19 @@ def autofix_text(
         text = WORD_RE.sub(fix_word, text)
         if diacritic_changed:
             applied.append("tr-missing-diacritics")
+
+        # 2b. Missing apostrophe on proper nouns / acronyms (İstanbulda -> İstanbul'da, APIyi -> API'yi)
+        ap_changed = False
+
+        def fix_ap(m: re.Match[str]) -> str:
+            nonlocal ap_changed
+            ap_changed = True
+            return f"{m.group(1)}'{m.group(2)}"
+
+        text = PROPER_NOUN_APOSTROPHE_RE.sub(fix_ap, text)
+        text = ACRONYM_APOSTROPHE_RE.sub(fix_ap, text)
+        if ap_changed:
+            applied.append("tr-missing-apostrophe")
 
         # 3. English-style thousands/decimal numbers -> Turkish style (1,250.50 -> 1.250,50)
         def fix_num(m: re.Match[str]) -> str:

@@ -131,7 +131,82 @@ MT_CALQUE_RULES: list[tuple[str, str, str]] = [
         r"\bbize dokun\b",
         "Use 'bize ulaşın' or 'bizimle iletişime geçin'.",
     ),
+    (
+        r"\bget started\b",
+        r"\bbaşlatılmış ol\b",
+        "Prefer idiomatic 'başlayın' or 'hemen başlayın'.",
+    ),
+    (
+        r"\blearn more\b",
+        r"\bdaha fazla öğren\b",
+        "Prefer idiomatic 'daha fazla bilgi edinin' or 'detaylı bilgi'.",
+    ),
+    (
+        r"\bread more\b",
+        r"\bdaha fazla oku\b",
+        "Prefer idiomatic 'devamını okuyun' or 'daha fazlasını görün'.",
+    ),
+    (
+        r"\bsave changes\b",
+        r"\bdeğişiklikleri kurtar\b",
+        "Mistranslation! Use 'değişiklikleri kaydet'.",
+    ),
+    (
+        r"\bback to\b",
+        r"\bgeri için\b",
+        "Use natural Turkish phrasing such as '... sayfasına dön'.",
+    ),
+    (
+        r"\bno longer\b",
+        r"\bdaha uzun değil\b",
+        "Mistranslation! Use 'artık ... değil'.",
+    ),
+    (
+        r"\bplease note\b",
+        r"\blütfen not edin\b",
+        "Prefer idiomatic 'lütfen dikkat' or 'önemli not'.",
+    ),
+    (
+        r"\bkeep in mind\b",
+        r"\bakılda tut\b",
+        "Prefer 'unutmayın' or 'göz önünde bulundurun'.",
+    ),
+    (
+        r"\bon the other hand\b",
+        r"\bdiğer elde\b",
+        "Mistranslation! Use 'öte yandan' or 'diğer taraftan'.",
+    ),
+    (
+        r"\bcharge(?:d)?\b",
+        r"\bşarj ed\b",
+        "Context error? In billing copy, 'charge' means 'ücret al / tahsil et', not 'şarj et'.",
+    ),
 ]
+
+# Turkish proper nouns & uppercase acronyms where case suffixes require an apostrophe (e.g., İstanbul'da, API'yi)
+PROPER_NOUN_APOSTROPHE_RE = re.compile(
+    r"\b(İstanbul|Istanbul|Ankara|İzmir|Izmir|Türkiye|Turkiye|Avrupa|Google|GitHub|Apple|Android|Microsoft|LinkedIn|PayPal|Stripe|Bitget)"
+    r"(da|de|ta|te|dan|den|tan|ten|ya|ye|yı|yi|yu|yü|nın|nin|nun|nün|ın|in|un|ün)\b"
+)
+ACRONYM_APOSTROPHE_RE = re.compile(
+    r"\b(API|URL|SDK|CLI|JSON|CSV|PDF|HTML|SMS|OTP|KYC|AML|USD|EUR|TRY|USDT|USDC|BTC|ETH)"
+    r"(da|de|ta|te|dan|den|tan|ten|ya|ye|yı|yi|yu|yü|nın|nin|nun|nün|si|sı|su|sü|yi|yı|la|le)\b"
+)
+
+
+def find_missing_apostrophes(text: str) -> list[tuple[str, str]]:
+    """Detect missing apostrophes before suffixes on proper nouns and uppercase acronyms."""
+    hits: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for regex in (PROPER_NOUN_APOSTROPHE_RE, ACRONYM_APOSTROPHE_RE):
+        for m in regex.finditer(text):
+            whole = m.group(0)
+            if whole in seen:
+                continue
+            seen.add(whole)
+            stem, suffix = m.group(1), m.group(2)
+            hits.append((whole, f"{stem}'{suffix}"))
+    return hits
 
 ENGLISH_UI_LEAKS: set[str] = {
     "please",

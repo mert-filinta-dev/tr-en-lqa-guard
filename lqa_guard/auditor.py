@@ -1,4 +1,4 @@
-"""Audit orchestrator connecting parsers, configs, and checks."""
+"""Audit orchestrator connecting parsers, configs, batch directories, and checks."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 from .checks import (
     check_consistency,
     check_empty_target,
+    check_fuzzy_consistency,
     check_glossary,
     check_length_and_ui_bounds,
     check_newlines,
@@ -21,6 +22,8 @@ from .checks import (
 from .config import AuditConfig
 from .models import AuditReport, Issue, Segment
 from .parsers import load_glossary, load_segments
+
+SUPPORTED_BATCH_EXTS = {".jsonl", ".json", ".csv", ".tsv", ".po", ".xliff", ".xlf", ".tmx"}
 
 
 def _apply_policy(
@@ -107,22 +110,24 @@ def audit_segments(
             dirty_ids.add(seg.segment_id)
 
     cons_by_seg = {s.segment_id: set(s.ignore_rules) for s in segments}
-    for issue in check_consistency(segments):
-        if issue.rule in cfg.disabled_rules or issue.rule in cons_by_seg.get(issue.segment_id, set()):
-            continue
-        if issue.rule in cfg.severity_overrides:
-            issue = Issue(
-                segment_id=issue.segment_id,
-                rule=issue.rule,
-                severity=cfg.severity_overrides[issue.rule],
-                category=issue.category,
-                message=issue.message,
-                source_excerpt=issue.source_excerpt,
-                target_excerpt=issue.target_excerpt,
-                suggestion=issue.suggestion,
-            )
-        issues.append(issue)
-        dirty_ids.add(issue.segment_id)
+    for checker in (check_consistency, check_fuzzy_consistency):
+        for issue in checker(segments):
+            if issue.rule in cfg.disabled_rules or issue.rule in cons_by_seg.get(issue.segment_id, set()):
+                continue
+            if issue.rule in cfg.severity_overrides:
+                issue = Issue(
+                    segment_id=issue.segment_id,
+                    rule=issue.rule,
+                    severity=cfg.severity_overrides[issue.rule],
+                    category=issue.category,
+                    message=issue.message,
+                    source_excerpt=issue.source_excerpt,
+                    target_excerpt=issue.target_excerpt,
+                    suggestion=issue.suggestion,
+                )
+            issues.append(issue)
+            if issue.severity.value != "info":
+                dirty_ids.add(issue.segment_id)
 
     clean_count = max(0, len(segments) - len(dirty_ids))
     return AuditReport(
@@ -142,8 +147,46 @@ def audit_file(
     glossary_path: str | Path | None = None,
     config: AuditConfig | None = None,
 ) -> AuditReport:
-    """Load segments (and optional glossary/config) from disk and return an AuditReport."""
-    segments = load_segments(source_path, target_path=target_path)
+    """Load segments (or audit a directory recursively) and return an aggregated AuditReport."""
+    p = Path(source_path)
     eff_glossary = glossary_path or (config.glossary_path if config else None)
     glossary = load_glossary(eff_glossary) if eff_glossary else None
+
+    if p.is_dir():
+        return audit_directory(p, direction=direction, glossary=glossary, config=config)
+
+    segments = load_segments(p, target_path=target_path)
     return audit_segments(segments, direction=direction, glossary=glossary, config=config)
+
+
+def audit_directory(
+    directory: str | Path,
+    direction: str = "en-tr",
+    glossary: dict[str, dict[str, Any]] | None = None,
+    config: AuditConfig | None = None,
+) -> AuditReport:
+    """Recursively audit all supported bilingual localization files inside a directory."""
+    root = Path(directory)
+    all_segments: list[Segment] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in SUPPORTED_BATCH_EXTS:
+            continue
+        if "glossary" in path.name.lower() or path.name == ".lqa-guard.json":
+            continue
+        try:
+            segs = load_segments(path)
+        except Exception:
+            continue
+        rel = path.relative_to(root).as_posix()
+        for seg in segs:
+            all_segments.append(
+                Segment(
+                    segment_id=f"{rel}::{seg.segment_id}",
+                    source=seg.source,
+                    target=seg.target,
+                    context=seg.context,
+                    max_length=seg.max_length,
+                    ignore_rules=seg.ignore_rules,
+                )
+            )
+    return audit_segments(all_segments, direction=direction, glossary=glossary, config=config)

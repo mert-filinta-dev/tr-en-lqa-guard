@@ -95,6 +95,21 @@ DEMO_SEGMENTS = [
         "source": "Your wallet is protected with two-factor authentication.",
         "target": "Cüzdanınız iki adımlı doğrulama ile korunmaktadır.",
     },
+    {
+        "id": "ui.apostrophe_tr",
+        "source": "Connect your Bitget account via API.",
+        "target": "Bitgetde hesabınızı APIyi kullanarak bağlayın (Istanbulda).",
+    },
+    {
+        "id": "ui.fuzzy_a",
+        "source": "Please verify your account email address",
+        "target": "Lütfen hesap e-posta adresinizi doğrulayın",
+    },
+    {
+        "id": "ui.fuzzy_b",
+        "source": "Please verify your account email address!",
+        "target": "İşlem onaylandı",
+    },
 ]
 
 DEMO_GLOSSARY = {
@@ -112,12 +127,16 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>tr-en-lqa-guard Studio v2.1</title>
+<title>tr-en-lqa-guard Studio v3.0</title>
 <style>
   :root {
     --bg: #070d19; --panel: #0f172a; --card: #111827; --border: #1e293b;
     --text: #f1f5f9; --muted: #94a3b8; --accent: #22d3ee; --indigo: #6366f1;
     --ok: #10b981; --warn: #f59e0b; --crit: #ef4444; --min: #38bdf8;
+  }
+  body.light {
+    --bg: #f1f5f9; --panel: #ffffff; --card: #f8fafc; --border: #cbd5e1;
+    --text: #0f172a; --muted: #475569; --accent: #0284c7; --indigo: #4f46e5;
   }
   * { box-sizing: border-box; }
   body {
@@ -220,7 +239,8 @@ UI_HTML = r"""<!DOCTYPE html>
       </div>
     </div>
     <div class="row">
-      <span class="badge">v2.1 &middot; Offline Local Engine</span>
+      <button class="btn small" id="btnTheme" title="Tema değiştir">Tema</button>
+      <span class="badge">v3.0 &middot; Offline Local Engine</span>
       <span id="topStatus" class="status-pill status-PASS hidden">PASS</span>
     </div>
   </header>
@@ -247,8 +267,8 @@ UI_HTML = r"""<!DOCTYPE html>
       </div>
 
       <div id="tab-file" class="hidden">
-        <label>Çeviri Dosyası (.jsonl, .json, .csv, .tsv, .po)</label>
-        <div class="drop" id="dropZone">Dosya seçmek için tıklayın<input type="file" id="fileInput" accept=".json,.jsonl,.csv,.tsv,.po" hidden /></div>
+        <label>Çeviri Dosyası (.jsonl, .json, .csv, .tsv, .po, .xliff, .xlf, .tmx)</label>
+        <div class="drop" id="dropZone">Dosya seçmek için tıklayın<input type="file" id="fileInput" accept=".json,.jsonl,.csv,.tsv,.po,.xliff,.xlf,.tmx,.xml,.strings" hidden /></div>
         <div id="fileName" class="sub" style="margin-top:6px;">Seçilen dosya yok</div>
       </div>
 
@@ -392,13 +412,15 @@ async function runFix() {
     return;
   }
   let html = `<strong>${data.changed_count} segment güvenli şekilde düzeltildi</strong> `;
-  html += `<button class="btn small ok" style="margin-left:8px" id="applyFixed">Düzeltilmiş Metni Uygula &amp; Tekrar Denetle</button>`;
-  html += data.diffs.slice(0, 6).map(d =>
+  html += `<button class="btn small ok" style="margin-left:8px" id="applyFixed">Uygula &amp; Tekrar Denetle</button>`;
+  html += `<button class="btn small" style="margin-left:6px" id="dlFixed">Düzeltilmiş JSONL İndir</button>`;
+  html += data.diffs.slice(0, 8).map(d =>
     `<div class="diff-item"><div><strong>${esc(d.id)}</strong> (${esc(d.rules.join(", "))})</div>` +
     `<div class="old">- ${esc(d.before)}</div><div class="new">+ ${esc(d.after)}</div></div>`
   ).join("");
   box.innerHTML = html;
 
+  $("dlFixed").onclick = () => dl("fixed_segments.jsonl", data.fixed_segments.map(s => JSON.stringify(s)).join("\n") + "\n", "application/json");
   $("applyFixed").onclick = () => {
     if (currentTab === "pair" && data.fixed_segments[0]) {
       $("tgtText").value = data.fixed_segments[0].target;
@@ -479,6 +501,7 @@ $("searchBox").addEventListener("input", () => { if (lastReport) renderList(); }
 $("btnAudit").onclick = () => runAudit().catch(() => {});
 $("btnFix").onclick = () => runFix().catch(() => {});
 
+$("btnTheme").onclick = () => document.body.classList.toggle("light");
 $("btnDemo").onclick = async () => {
   const res = await fetch("/api/demo");
   const d = await res.json();
@@ -586,7 +609,7 @@ class _LqaHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"segments": DEMO_SEGMENTS, "glossary": DEMO_GLOSSARY})
             return
         if self.path == "/api/health":
-            self._send_json(HTTPStatus.OK, {"status": "ok", "version": "2.1.0"})
+            self._send_json(HTTPStatus.OK, {"status": "ok", "version": "3.0.0"})
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 

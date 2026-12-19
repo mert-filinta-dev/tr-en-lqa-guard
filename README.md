@@ -1,16 +1,25 @@
-# tr-en-lqa-guard v2.0
+# tr-en-lqa-guard v3.0
 
-**Zero-dependency Turkish ↔ English Localization QA, Auto-Fix & Interactive Dashboard Platform.**
+**Zero-dependency Turkish ↔ English Localization QA, Auto-Fix & Web Studio Platform.**
 
-Audit, score, auto-fix, and ship **EN↔TR** product localization, mobile app strings, crypto/SaaS support copy, gettext catalogs, and LLM evaluation outputs — using **only the Python standard library**.
+Audit, score, auto-fix, and ship **EN↔TR** product localization, **XLIFF/TMX CAT files**, mobile app strings, crypto/SaaS support copy, gettext catalogs, and LLM evaluation outputs — using **only the Python standard library**.
 
 [![CI](https://github.com/mert-filinta-dev/tr-en-lqa-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/mert-filinta-dev/tr-en-lqa-guard/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero-brightgreen)
-![Formats: 7 Input / 7 Output](https://img.shields.io/badge/formats-7%20in%20%2F%207%20out-purple)
+![Formats: 9 Input / 7 Output](https://img.shields.io/badge/formats-9%20in%20%2F%207%20out-purple)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ---
+
+## What's New in v3.0
+
+- **Enterprise CAT Formats (`.xliff`, `.xlf`, `.tmx`)** — Native parsers for **XLIFF 1.2 / 2.0** and **TMX 1.4** translation memories (Trados, MemoQ, Phrase, Crowdin, Lokalise, OneForma workflows).
+- **Turkish Proper-Noun & Acronym Apostrophe Check + Auto-Fix (`tr-missing-apostrophe`)** — Catches and fixes missing apostrophes (`İstanbulda → İstanbul'da`, `Bitgetde → Bitget'de`, `APIyi → API'yi`, `PDFyi → PDF'yi`).
+- **Fuzzy Near-Duplicate Consistency Check (`fuzzy-inconsistency`)** — Uses stdlib sequence similarity to flag near-identical sources (`>= 85%`) with wildly divergent targets.
+- **Recursive Directory Audits** — Pass a whole folder (`python -m lqa_guard audit locales/`) to audit every supported file at once.
+- **20+ Turkish MT Calque Rules** — Expanded coverage for literal machine-translation pitfalls (`daha fazla oku`, `değişiklikleri kurtar`, `diğer elde`, `şarj et` in billing, etc.).
+- **Upgraded Web Studio v3.0 (`lqa-guard ui`)** — Accepts `.xliff`/`.xlf`/`.tmx`/`.xml`/`.strings`, one-click **Düzeltilmiş JSONL İndir**, and **Dark / Light theme toggle**.
 
 ## What's New in v2.1
 
